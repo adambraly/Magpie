@@ -1,8 +1,5 @@
-# Only the two source projects belong in version control under work.
-work/*
-!work/Shelf/
-!work/ModelChecks/
-work/Shelf/Shelf.ico
+/work/
+/artifacts/
 **/bin/
 **/obj/
 **/publish/

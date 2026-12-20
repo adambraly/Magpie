@@ -1,0 +1,5 @@
+* text=auto
+*.png binary
+*.ico binary
+# Keep upstream notices verbatim.
+docs/licenses/* -text -diff

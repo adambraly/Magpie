@@ -1,6 +1,6 @@
-# Magpie 1.6.1
+# Magpie 1.7.0
 
-Open **Magpie.exe** on Windows. If an older version is open, let its encoding queue finish before closing it. Magpie uses the same catalog, tags, saved folders, recovery records and settings as Media Shelf. A custom display name stays in place. To restore the default, clear **Settings → Appearance → App name** and save.
+Download the Windows x64 ZIP and extract the entire folder before opening **Magpie.exe**. Keep the **ffmpeg** and **libvlc** folders alongside it. If an older version is open, let its encoding queue finish before closing it. Magpie reuses the existing catalog, tags, saved folders, recovery records and settings. A custom display name stays in place. To restore the default, clear **Settings → Appearance → App name** and save.
 
 For a new library, choose **Add a folder** or drag one onto the window. Magpie includes subfolders and reads files in place.
 
@@ -24,7 +24,7 @@ If Windows needs credentials, open the same folder in File Explorer first and si
 
 ### Large libraries and refresh
 
-The first scan reads folder listings, file sizes and last-modified dates. The app stores that index locally in `%LOCALAPPDATA%\MediaShelf\file-list.v1`. File count and network latency affect listing time. Opening media, generating previews and comparing duplicates can read file contents.
+The first scan reads folder listings, file sizes and last-modified dates. The app stores that index locally in `%LOCALAPPDATA%\Magpie\file-list.v1`. File count and network latency affect listing time. Opening media, generating previews and comparing duplicates can read file contents.
 
 - Leave **Watch added folders for changes** on for live updates. After two seconds without a new notification, the app updates changed paths. A newly added or renamed directory is read with its descendants. A deleted directory is removed from the index. Ordinary file notifications no longer trigger a full walk of unrelated folders.
 - By default the saved list opens first and the app checks all roots at startup. To skip this full check on a slow share, turn off **Settings → Library → Check all folders at startup** after the initial scan. When the saved list is missing or invalid, the app rebuilds it.
@@ -91,7 +91,7 @@ In Viewer, press **Delete** or click the trash icon. **Enter** confirms **Move t
 
 In Gallery, choose **Select**, check the thumbnails and choose **Delete**. The confirmation counts files on all pages, including any duplicates you have selected. Without a reference folder, selecting every match may include all copies of the same file.
 
-Magpie renames confirmed deletions to `.shelf-deleted-…bak` files in their existing folders. **Recently deleted** in the sidebar or **Library tools** lets you restore or permanently delete these files. They still use storage until permanently deleted. Recovery depends on the local catalog and access to the original folder. It does not depend on a network share supporting the Windows Recycle Bin.
+Magpie renames confirmed deletions to `.magpie-deleted-…bak` files in their existing folders. **Recently deleted** in the sidebar or **Library tools** lets you restore or permanently delete these files. They still use storage until permanently deleted. Recovery depends on the local catalog and access to the original folder. It does not depend on a network share supporting the Windows Recycle Bin.
 
 ## Make a smaller copy
 
@@ -141,7 +141,7 @@ With **Use NVIDIA hardware decoding when compatible** on, supported videos can s
 - **Size reduction** is the difference between source and completed full-copy sizes in this queue. It excludes clips. Actual disk usage includes both originals and copies until you manage your backups.
 - Review at least one typical file before running a large batch. Different encoders can produce different quality and sizes. If playback software cannot open AV1, try HEVC or manual H.264.
 
-**Reclaiming space** requires a separate step. Magpie keeps a recoverable `.shelf-original-…bak` beside each approved replacement. Go to **Library tools → Manage original backups** to restore an original or permanently remove its backup. A restore keeps the encoded copy under a numbered name if needed. Keep the catalog and recovery files together when backing up a library.
+**Reclaiming space** requires a separate step. Magpie keeps a recoverable `.magpie-original-…bak` beside each approved replacement. Go to **Library tools → Manage original backups** to restore an original or permanently remove its backup. A restore keeps the encoded copy under a numbered name if needed. Keep the catalog and recovery files together when backing up a library.
 
 Encoding can lose detail or change color, audio and metadata. Check playback and important tracks before relying on a copy. Frame comparisons do not verify audio or subtitles. The app never automatically replaces the original.
 
@@ -166,8 +166,8 @@ Encoding can lose detail or change color, audio and metadata. Check playback and
 
 ## Local storage and requirements
 
-This is a Windows x64 desktop application. It uses the installed .NET 10 Desktop Runtime, 64-bit VLC 3 in the standard Program Files location, and FFmpeg with FFprobe. Set the FFmpeg bin folder in **Settings → Encoding** if needed. These dependencies are separate from the executable. Actual format support depends on the installed decoders. Animated WebP and uncommon camera formats may show a still image or fail to open.
+The Windows x64 release contains the .NET 10 Desktop runtime, libVLC, FFmpeg and FFprobe. No separate runtime, VLC or FFmpeg installation is required. Leave the FFmpeg bin folder blank in **Settings → Encoding** to use the bundled tools. A valid custom path takes precedence. Hardware acceleration depends on your GPU and driver. Actual format support depends on the installed decoders. Animated WebP and uncommon camera formats may show a still image or fail to open.
 
-Metadata is kept in `%LOCALAPPDATA%\MediaShelf\catalog.sqlite`. Close the app before copying or restoring this file. **Library tools → Export tags and bookmarks** writes a readable JSON copy of saved file metadata. Keep the SQLite file for a full backup, including settings and saved searches. Thumbnails live in the adjacent `Previews` folder and can be regenerated. Removing a library folder leaves its tags and cached previews in local storage.
+To find the active profile, use **Library tools → Open local data folder**. Upgrades keep earlier profile directories and recovery files in place. On a new installation, metadata is kept in `%LOCALAPPDATA%\Magpie\catalog.sqlite`. Close the app before copying or restoring this file. **Library tools → Export tags and bookmarks** writes a readable JSON copy of saved file metadata. Keep the SQLite file for a full backup, including settings and saved searches. Thumbnails live in the adjacent `Previews` folder and can be regenerated. Removing a library folder leaves its tags and cached previews in local storage.
 
 Scanning skips hidden, system and reparse-point entries. Use **F5** to refresh a drive that was disconnected. The application has no account or cloud sync.

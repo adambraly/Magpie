@@ -1,31 +1,49 @@
 # Magpie
 
-Magpie is a Windows desktop viewer and organizer for photos, animated GIFs and video. Browse local folders and network shares in place, keep tags in a local catalog, and compare compression settings before committing to an encode.
+A Windows media viewer and organizer for photos, animated GIFs and video. Browse nested folders and network shares in place, tag files, review exact duplicates, and compare video compression settings.
 
-## Browse and organize
+**[Download Magpie for Windows x64](https://github.com/adambraly/Magpie/releases/latest)** · [User guide](GUIDE.md) · [Build and test](src/Magpie/BUILD.md)
 
-- Drop a folder into the library or paste a network path. Search subfolders, filter by file type, and save searches as smart folders.
-- Hold Shift and scroll to resize Gallery thumbnails. Open a file in Viewer and drag the divider above the filmstrip to see more rows. Esc returns to Gallery.
-- Press T to tag a file or assign tags to the number keys in Settings. Review exact duplicates side by side before removing copies.
-- Press Delete in Viewer, then Enter to move one file to Recently deleted. Magpie opens the next file in the current order, or the preceding file at the end of the list. Esc cancels the confirmation.
-- Compare HEVC and AV1 samples at full resolution and check estimated output sizes before adding a video to the queue.
+![Magpie Viewer with a landscape video, playback controls and a resizable filmstrip](docs/screenshots/viewer.png)
 
-Recoverable deletion keeps a backup in the original folder. To reclaim disk space, review the backups under **Recently deleted** and permanently remove only the files you no longer need.
+## Get started
 
-## Build on Windows
+1. Download the **win-x64.zip** asset from the [latest release](https://github.com/adambraly/Magpie/releases/latest) and extract the entire ZIP.
+2. Open **Magpie.exe** inside the extracted folder. Keep the `libvlc` and `ffmpeg` folders beside it. The Windows build includes the .NET Desktop runtime, libVLC, FFmpeg and FFprobe.
+3. Drop a folder into the window or select **Add** beside Folders. You can also paste a network path.
 
-Use Windows x64 with the .NET 10 SDK and desktop runtime. Video playback uses 64-bit VLC 3 in its default Program Files location. Encoding and video thumbnails use FFmpeg and FFprobe on PATH or in the bin folder selected under **Settings → Encoding**.
+The download is unsigned. Windows may ask for confirmation. GPU encoding is optional and requires compatible hardware and drivers.
 
-From the repository root, build the desktop app with PowerShell.
+## Browse a library
+
+Shift + wheel changes thumbnail size. Open a file to switch to Viewer, drag the divider above the filmstrip to reveal more rows, or press Esc to return to Gallery. Use the sidebar and search together to narrow a large collection.
+
+![Gallery showing sample files and nested folders](docs/screenshots/gallery.png)
+
+## Organize and compress
+
+- **Tag files** with T, or assign favorite tags to number keys in Settings.
+- **Review duplicates** with previews, selection rules and protected reference folders.
+- **Delete from Viewer** with Delete, then Enter. Esc cancels. The next file opens in the current order, or the preceding file at the end of the list.
+- **Compare HEVC and AV1** at full resolution and check estimated output sizes before adding a video to the encoding queue.
+
+| Encoding queue | Appearance settings |
+| --- | --- |
+| ![Queued video encodes with progress and file size estimates](docs/screenshots/queue.png) | ![Settings with theme previews and category navigation](docs/screenshots/settings.png) |
+
+Screenshots use sample artwork and simulated library and queue data. Recoverable deletion keeps a backup beside the original. To reclaim space, review and permanently remove unwanted backups under **Recently deleted**.
+
+## Build from source
+
+Use Windows x64, PowerShell 7.4 or later and the .NET 10 SDK with desktop support. Run these commands from the repository root.
 
 ```powershell
-dotnet publish work/Shelf/Shelf.csproj -c Release --self-contained false -o work/Shelf/publish
+dotnet run --project tests/Magpie.Tests/Magpie.Tests.csproj -c Release
+./scripts/Publish-Windows.ps1
 ```
 
-Open `work/Shelf/publish/Magpie.exe`. To run the model tests without opening the app, use the following command.
+The packaging script checks dependency hashes and creates a self-contained ZIP under `artifacts/release`. See the [build notes](src/Magpie/BUILD.md) for the smaller development build and additional tests.
 
-```powershell
-dotnet run --project work/ModelChecks/ModelChecks.csproj -c Release
-```
+## License
 
-See the [user guide](GUIDE.md) for keyboard shortcuts, library updates, recovery and encoding. The [build notes](work/Shelf/BUILD.md) cover the project layout and additional tests.
+Magpie is [MIT licensed](LICENSE). The bundled tools and runtime have [separate licenses and source downloads](THIRD-PARTY-NOTICES.md).
