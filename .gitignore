@@ -1,0 +1,19 @@
+# Only the two source projects belong in version control under work.
+work/*
+!work/Shelf/
+!work/ModelChecks/
+work/Shelf/Shelf.ico
+**/bin/
+**/obj/
+**/publish/
+**/*_wpftmp.csproj
+**/model-*/
+outputs/
+.vs/
+*.user
+*.suo
+*.sqlite*
+*.bak
+*.log
+.env
+.env.*
