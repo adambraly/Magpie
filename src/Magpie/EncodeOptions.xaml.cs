@@ -13,6 +13,7 @@ internal partial class EncodeOptions:UserControl {
     string Codec=>IsAuto?(AutoCodec.SelectedIndex==1?"AV1":"HEVC"):(string)codec.SelectedItem;
     string SelectedDevice=>Hardware.SelectedIndex>=0?devices[Hardware.SelectedIndex]:"auto";
     internal event Action? Changed;
+    internal string TrackSummary="";
 
     internal static string[] Limits(){
         int n=Engine.Slots(0,Engine.Nvidia.Value);
@@ -30,7 +31,7 @@ internal partial class EncodeOptions:UserControl {
             field.Children.Add(c);return c;
         }
         codec=Field("Video codec","H.264","HEVC","AV1","VP9");
-        format=Field("Container","MP4","MKV","WebM");
+        format=Field("Container","MP4","MKV","WebM");format.SelectedIndex=1;
         quality=Field("Quality",SamplePreset.Names);
         resolution=Field("Resolution","Keep source","Up to 2160p","Up to 1080p","Up to 720p","Up to 480p");
         fps=Field("Frame rate","Keep source","60 fps","30 fps","24 fps");
@@ -47,10 +48,11 @@ internal partial class EncodeOptions:UserControl {
         AutoCodec.SelectionChanged+=(_,_)=>Refresh();
         codec.SelectionChanged+=(_,_)=>{
             updating=true;
-            format.SelectedIndex=codec.SelectedIndex switch{3=>2,2=>1,_=>format.SelectedIndex==2?0:format.SelectedIndex};
+            if(codec.SelectedIndex==3&&format.SelectedIndex==0||codec.SelectedIndex<2&&format.SelectedIndex==2)format.SelectedIndex=1;
             updating=false;Refresh();
         };
         Hardware.SelectionChanged+=(_,_)=>{if(!updating)Detect();};
+        audio.SelectionChanged+=(_,_)=>Describe();
         format.SelectionChanged+=(_,_)=>{if(!updating)Describe();};
         Loaded+=(_,_)=>Detect();Unloaded+=(_,_)=>probe?.Cancel();
         Refresh(true);
@@ -70,9 +72,16 @@ internal partial class EncodeOptions:UserControl {
     }
     void Describe(){
         Summary.Text=Codec+"  /  "+Container;
-        Explanation.Text=IsAuto?"High quality with original resolution, frame rate and audio. Three short samples estimate savings on videos over 12 seconds.":
-            "A target size overrides quality. Choose MKV to copy subtitles. Manual encodes can be larger than the original.";
+        Explanation.Text=IsAuto?"High quality with original resolution and frame rate. Selected audio is copied. Three short samples estimate savings on videos over 12 seconds.":
+            "A target size overrides quality. Manual encodes can be larger than the original.";
+        DescribeTracks();
         Changed?.Invoke();
+    }
+    internal void DescribeTracks(){
+        string audioLabel=!IsAuto&&audio.SelectedIndex==2?"Audio removed. ":"";
+        TrackStatus.Text=audioLabel+(TrackSummary==""?
+            Container=="MKV"?"Keep embedded and matching external subtitles in MKV.":$"{Container} requires subtitles to be unchecked. Choose MKV to keep them.":
+            TrackSummary+(Container=="MKV"?"":" Subtitles require MKV."));
     }
     async void Detect(){
         Decode.IsEnabled=SelectedDevice is "auto" or "nvenc";

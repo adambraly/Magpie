@@ -1,6 +1,6 @@
-# Third-party software in Magpie 1.7.0 for Windows x64
+# Third-party software in Magpie 1.8.0 for Windows x64
 
-The [MIT license](LICENSE) applies to Magpie. The following components retain their own copyrights and licenses. The ZIP includes license texts in the `licenses` directory. Download the matching source archives from the [v1.7.0 release](https://github.com/adambraly/Magpie/releases/tag/v1.7.0).
+The [MIT license](LICENSE) applies to Magpie. The following components retain their own copyrights and licenses. The ZIP includes license texts in the `licenses` directory. These dependencies are unchanged. Download their matching source archives from the [v1.7.0 release](https://github.com/adambraly/Magpie/releases/tag/v1.7.0).
 
 ## Microsoft .NET Desktop Runtime 10.0.16
 

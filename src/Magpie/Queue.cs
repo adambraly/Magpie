@@ -32,6 +32,19 @@ public partial class Shell {
         var d=new Sheet(this,trim?"Export clip":"Make smaller",625);
         string input=(list.Count==1?list[0].Name:$"{list.Count:N0} videos")+"   ·   "+Util.Size(list.Sum(a=>a.Bytes));
         var controls=d.Add(new EncodeOptions(cfg,input,trim));
+        var choices=new Dictionary<string,TrackChoice>(CI);
+        controls.Tracks.Click+=(_,_)=>{
+            var panel=new TrackPicker(list,controls.SampleBasis(),choices);
+            var window=new Window{Owner=d,Title="Audio & subtitles",Content=panel,ShowInTaskbar=false,
+                Style=(Style)Application.Current.FindResource(typeof(Window)),WindowStartupLocation=WindowStartupLocation.CenterOwner,
+                Width=Math.Min(720,SystemParameters.WorkArea.Width*.95),Height=Math.Min(730,SystemParameters.WorkArea.Height*.93),
+                MinWidth=490,MinHeight=420};
+            if(window.ShowDialog()==true){
+                choices=panel.Choices;
+                controls.TrackSummary=list.Count==1?panel.Counts:$"Custom tracks for {choices.Count:N0} of {list.Count:N0} videos.";
+                controls.DescribeTracks();
+            }
+        };
         if(list.Count!=files.Count)d.Text("Photos and queued files are excluded.");
         TextBox? start=null,end=null;
         if(trim){
@@ -67,12 +80,14 @@ public partial class Shell {
             double from=0,to=0;
             if(trim&&(!double.TryParse(start!.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out from)||!double.TryParse(end!.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out to)||!double.IsFinite(from)||!double.IsFinite(to)||from<0||from>=to))return Fail("Enter a valid start and end time.");
             try{plan=controls.Plan(folder,from,to);}catch(ArgumentException ex){return Fail(ex.Message);}
+            if(plan.Format!="MKV"&&choices.Values.Any(c=>c.SubtitleCount>0))
+                return Fail($"Choose MKV or uncheck the selected subtitles in Audio & subtitles before using {plan.Format}.");
             return true;
         }
         d.OK(trim?"Export clip":"Queue "+list.Count.ToString("N0")+" video"+(list.Count>1?"s":""),Validate);
         if(!trim){
             var compare=Btn("Compare samples…",()=>{
-                var test=new SampleDialog(list,controls.SampleBasis(),Engine.Slots(controls.Limit.SelectedIndex,Engine.Nvidia.Value)){Owner=d};
+                var test=new SampleDialog(list,controls.SampleBasis(),Engine.Slots(controls.Limit.SelectedIndex,Engine.Nvidia.Value),choices){Owner=d};
                 if(test.ShowDialog()==true&&test.Choice is SampleResult chosen){
                     controls.ApplySample(chosen);
                     error.Visibility=Visibility.Collapsed;
@@ -84,7 +99,7 @@ public partial class Shell {
         if(d.ShowDialog()!=true||stopping)return;
         controls.SavePreferences();db.Save();
         plan=plan with{Folder=Policy()==Destination.Custom?folder:"",SaveAs=Policy(),Suffix=!trim&&suffix.IsChecked==true};
-        foreach(var a in list)jobs.Add(new(a,plan));
+        foreach(var a in list)jobs.Add(new(a,plan with{Tracks=choices.GetValueOrDefault(a.FileName)}));
         _=Drain();
     }
 

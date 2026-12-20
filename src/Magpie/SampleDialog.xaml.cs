@@ -4,6 +4,7 @@ namespace Magpie;
 internal partial class SampleDialog:Window {
     readonly List<Asset> files;
     readonly Recipe basis;
+    readonly IReadOnlyDictionary<string,TrackChoice>? choices;
     readonly int slots;
     readonly List<SampleRow> rows=[];
     readonly HashSet<Task> pendingFrames=[];
@@ -32,6 +33,7 @@ internal partial class SampleDialog:Window {
         readonly TextBlock estimate=Text("—",15,"Ink",true);
         readonly TextBlock savings=Text("",12,"Accent",true);
         public SampleResult? Result;
+        public int Completed;
         public SampleRow(SamplePreset preset){
             Preset=preset;
             var line=new DockPanel();
@@ -56,7 +58,8 @@ internal partial class SampleDialog:Window {
         }
     }
 
-    internal SampleDialog(List<Asset> videos,Recipe settings,int maxJobs){
+    internal SampleDialog(List<Asset> videos,Recipe settings,int maxJobs,IReadOnlyDictionary<string,TrackChoice>? choices=null){
+        this.choices=choices;
         InitializeComponent();Style=(Style)Application.Current.FindResource(typeof(Window));
         Width=Math.Min(Width,SystemParameters.WorkArea.Width*.96);Height=Math.Min(Height,SystemParameters.WorkArea.Height*.93);
         files=videos;source=files[0];basis=settings;slots=Math.Clamp(maxJobs,1,3);
@@ -101,7 +104,7 @@ internal partial class SampleDialog:Window {
         source=files[Sources.SelectedIndex];
         FileLabel.Text=source.Name+"   ·   "+SizeOf(source.Bytes);FileLabel.ToolTip=Sources.ToolTip=source.FileName;
         Coverage.IsEnabled=Sources.IsEnabled=false;Run.Content="Stop tests";Run.IsEnabled=true;
-        Meter.Value=0;Metadata.Text="Reading video…";ProgressLabel.Text="Preparing matching scenes…";
+        Meter.Value=0;Metadata.Text="Reading video…";ProgressLabel.Text="Reading track metadata…";
         CancelPreview();
         adjusting=true;
         Results.Items.Clear();Reference.Items.Clear();Scene.ItemsSource=null;
@@ -120,37 +123,73 @@ internal partial class SampleDialog:Window {
 
     async Task Analyze(CancellationTokenSource operation,bool longer){
         var ct=operation.Token;
+        var clock=Stopwatch.StartNew();
+        var timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};
+        string stage="Reading video and track metadata";
+        void ShowProgress(){
+            if(leaving||ct.IsCancellationRequested)return;
+            ProgressLabel.Text=stage+"    ·    "+Clock(clock.ElapsedMilliseconds)+" elapsed";
+            ProgressLabel.ToolTip=ProgressLabel.Text;
+        }
+        timer.Tick+=(_,_)=>ShowProgress();
+        timer.Start();ShowProgress();
         try{
             await WaitForFrames();
             workspace?.Dispose();workspace=null;
             ct.ThrowIfCancellationRequested();
             var work=workspace=new SampleWorkspace();
             var video=source;
-            var info=await Task.Run(async()=>{
+            var plan=basis with{Tracks=choices?.GetValueOrDefault(video.FileName)};
+            var spec=await Task.Run(async()=>{
                 FileSnapshot.Of(video).Check();
-                var v=await Engine.Probe(video.FileName,ct);
-                var sections=Engine.Scenes(v.Seconds,longer);
-                var rate=await Engine.SampleAudioRate(video,v,basis,sections,ct);
-                return (v,sections,rate);
+                using var limit=CancellationTokenSource.CreateLinkedTokenSource(ct);
+                limit.CancelAfter(TimeSpan.FromSeconds(30));
+                try{return Engine.SelectedTracks(video,await Engine.Probe(video.FileName,limit.Token),plan);}
+                catch(OperationCanceledException)when(!ct.IsCancellationRequested){
+                    throw new IOException("Reading video metadata took over 30 seconds. Check the drive or network connection and try again.");
+                }
             },ct);
             ct.ThrowIfCancellationRequested();
-            var spec=info.v;scenes=info.sections;seconds=scenes[0].Seconds;
+            scenes=Engine.Scenes(spec.Seconds,longer);seconds=scenes[0].Seconds;
             string fps=spec.Fps>0?$"    ·    {spec.Fps:0.##} fps":"";
             string codec=spec.Codec=="h264"?"H.264":spec.Codec.ToUpperInvariant();
             Metadata.Text=$"{codec}    ·    {spec.Width} × {spec.Height}{fps}    ·    {Clock((long)(1000*spec.Seconds))}    ·    {video.Bytes*8d/spec.Seconds/1000000:0.##} Mbps total";
             Metadata.ToolTip=Metadata.Text;
             if(spec.Color is "smpte2084" or "arib-std-b67"||spec.Pixel.Contains("12")||spec.Pixel.Contains("yuva"))
                 throw new IOException("This source requires special color handling. Use Manual to review its settings.");
-            caveat=info.rate<0?"Video-only estimates. Audio bitrate was unavailable.":
-                basis.Audio=="Remove"||spec.Audios==0?"Video only. Estimates vary with scene complexity.":
-                "Estimates include audio. Subtitles and attachments can add size.";
+            caveat="Estimating audio in the background. Sizes currently show video only.";
             Note.Text=caveat;Note.ToolTip=caveat;
             adjusting=true;
             Scene.ItemsSource=scenes.Select((s,i)=>$"Scene {i+1}   ·   {Clock((long)(s.Start*1000))}").ToArray();Scene.SelectedIndex=0;
             adjusting=false;
+            double audioRate=0;
             int finished=0;
-            string Summary()=> $"{finished} of 6 tested    ·    {scenes.Length} × {seconds:0.##} s per setting    ·    {caveat}";
-            ProgressLabel.Text=Summary();
+            Meter.Maximum=rows.Count*scenes.Length;
+            void UpdateProgress(){
+                int count=rows.Sum(row=>row.Completed);
+                Meter.Value=count;
+                stage=$"{count} / {Meter.Maximum} scenes verified    ·    {finished} / {rows.Count} settings tested    ·    {caveat}";
+                ShowProgress();
+            }
+            UpdateProgress();
+            async Task EstimateAudio(){
+                audioRate=await Engine.SampleAudioRate(video,spec,plan,ct);
+                ct.ThrowIfCancellationRequested();
+                caveat=audioRate<0?"Video only. Audio bitrate unavailable.":
+                    audioRate==0?"Video only. No audio selected.":
+                    $"Includes {spec.Audios} audio track{(spec.Audios==1?"":"s")}. Subtitles and attachments may add size.";
+                UpdateProgress();
+                // Results may be visible already. Refresh their numbers without restarting playback.
+                foreach(var row in rows.Where(x=>x.Result!=null)){
+                    var prior=row.Result!;
+                    var revised=prior.IncludingAudio(spec.Seconds,audioRate);
+                    var entry=Reference.Items.Cast<ComboBoxItem>().First(x=>ReferenceEquals(x.Tag,prior));
+                    row.Finish(revised,video.Bytes);
+                    entry.Tag=revised;entry.Content=revised.Preset.Label+"    ·    "+SizeOf(revised.Bytes);
+                }
+                if(Selected==null){Note.Text=caveat;Note.ToolTip=caveat;}
+                else SelectResult(false);
+            }
             using var gate=new SemaphoreSlim(slots);
             async Task Test(SampleRow row){
                 await gate.WaitAsync(ct);
@@ -159,7 +198,13 @@ internal partial class SampleDialog:Window {
                     IProgress<string> progress=new Progress<string>(s=>{
                         if(!leaving&&tests==operation&&row.Result==null&&!ct.IsCancellationRequested&&row.Item.ToolTip==null)row.State.Text=s;
                     });
-                    var sample=await Task.Run(()=>Engine.TestPreset(video,spec,scenes,basis,row.Preset,info.rate,work,progress.Report,ct),ct);
+                    IProgress<int> scenesDone=new Progress<int>(count=>{
+                        if(leaving||tests!=operation||ct.IsCancellationRequested||row.Result!=null)return;
+                        row.Completed=count;UpdateProgress();
+                    });
+                    var raw=await Task.Run(()=>Engine.TestPreset(video,spec,scenes,plan,row.Preset,0,work,progress.Report,ct,scenesDone.Report),ct);
+                    var sample=raw.IncludingAudio(spec.Seconds,audioRate);
+                    row.Completed=scenes.Length;
                     ct.ThrowIfCancellationRequested();
                     row.Finish(sample,video.Bytes);
                     int position=1+rows.TakeWhile(r=>r!=row).Count(r=>r.Result!=null);
@@ -173,10 +218,11 @@ internal partial class SampleDialog:Window {
                     }
                 }finally{
                     gate.Release();
-                    if(!leaving&&!ct.IsCancellationRequested){Meter.Value=++finished;ProgressLabel.Text=Summary();}
+                    if(!leaving&&!ct.IsCancellationRequested){finished++;UpdateProgress();}
                 }
             }
-            await Task.WhenAll(rows.Select(Test));
+            var audio=EstimateAudio();
+            await Task.WhenAll(rows.Select(Test).Append(audio));
             ct.ThrowIfCancellationRequested();
             int available=rows.Count(r=>r.Result!=null);
             if(available<6)ProgressLabel.Text=$"{available} of 6 ready. Hover over an unavailable result for details.";
@@ -193,12 +239,13 @@ internal partial class SampleDialog:Window {
                 ProgressLabel.Text="Could not complete the comparison.";SetMessage(ex.Message);
             }
         }finally{
+            timer.Stop();ProgressLabel.ToolTip=ProgressLabel.Text;
             tests=null;operation.Dispose();
             if(!leaving){Coverage.IsEnabled=Sources.IsEnabled=Run.IsEnabled=true;Run.Content="Run again";}
         }
     }
 
-    void SelectResult(){
+    void SelectResult(bool refresh=true){
         if(adjusting||Selected is not SampleResult choice)return;
         adjusting=true;
         if(Other==choice)Reference.SelectedIndex=0;
@@ -212,7 +259,7 @@ internal partial class SampleDialog:Window {
             $"Scene estimates vary from {SizeOf(choice.Low)} to {SizeOf(choice.High)}. Use in Manual clears the MB target.";
         Note.ToolTip=Note.Text+" "+caveat;
         Scene.IsEnabled=Use.IsEnabled=Playback.IsEnabled=Zoom.IsEnabled=Reference.IsEnabled=true;
-        RefreshPreview();
+        if(refresh)RefreshPreview();
     }
     void SetMessage(string message){
         Message.Text=message;Message.ToolTip=message;Overlay.Visibility=message==""?Visibility.Collapsed:Visibility.Visible;

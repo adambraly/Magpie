@@ -92,10 +92,22 @@ internal static class EncodeChecks {
             trials.Where(r=>r.Codec=="HEVC").Select(r=>r.Quality).SequenceEqual([20,23,28])&&
             trials.Where(r=>r.Codec=="AV1").Select(r=>r.Quality).SequenceEqual([28,31,36]),"six exact manual recipes without bitrate override");
         check(trials.Where(r=>r.Codec=="AV1").All(r=>r.Hardware=="CPU"),"unsupported AV1 hardware switches to CPU");
+        var strip=new GalleryLayout(10,2);
+        check(strip.StripRange(0,50).StartsWith("Top")&&strip.StripRange(10,50)=="Thumbnails 11–30"&&
+            strip.StripRange(30,50).StartsWith("Bottom"),"thumbnail range distinguishes top, middle and bottom");
+        check(Engine.MatchSubtitle("Film.mkv","Film.en-US.forced.srt",out string lang,out var flags)&&lang=="eng"&&flags=="forced"&&
+            Engine.MatchSubtitle("Film.mkv","Film.Japanese.ass",out lang,out _)&&lang=="jpn"&&
+            !Engine.MatchSubtitle("Film.mkv","Film 2.en.srt",out _,out _)&&!Engine.MatchSubtitle("Film.mkv","Film.mp4",out _,out _),
+            "match language and flag suffixes without picking up sequels");
+        using(var input=new MemoryStream(new byte[Engine.AudioPrefixLimit+4096])){
+            await Engine.CopyAudioPrefix(input,Stream.Null,default);
+            check(input.Position==Engine.AudioPrefixLimit,"audio fallback cannot read beyond 16 MiB");
+        }
         if(args.Length!=2||args[0]!="--codec-tests")return;
         // Optional integration fixture. No GPU or user media is accessed.
         Engine.Bin=args[1];
         Directory.CreateDirectory(Cache);
+        await TrackChecks.Run(scratch,check);
         async Task<string> Fixture(string name,string video,string? filter=null){
             string path=Path.Combine(scratch,name+".mp4");
             var start=new ProcessStartInfo(Path.Combine(Engine.Bin,"ffmpeg.exe")){UseShellExecute=false,CreateNoWindow=true};

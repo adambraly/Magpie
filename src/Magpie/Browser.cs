@@ -61,12 +61,27 @@ public partial class Shell {
         double other=ViewerArea.RowDefinitions.Skip(1).Take(4).Sum(row=>row.ActualHeight);
         double max=Math.Max(58,ViewerArea.ActualHeight-Math.Max(0,other)-130);
         Strip.Height=Math.Clamp(cfg.StripHeight,58,max);
-        var fit=GalleryLayout.Filmstrip(ViewerArea.ActualWidth,Strip.Height);
+        var fit=GalleryLayout.Filmstrip(ViewerArea.ActualWidth-13,Strip.Height);
         if(!redraw&&Strip.Columns==fit.Columns&&Strip.Rows==fit.Rows&&Strip.Children.Count>0)return;
         Strip.Columns=fit.Columns;Strip.Rows=fit.Rows;
-        stripStart=start.HasValue?Math.Clamp(start.Value,0,Math.Max(0,view.Count-fit.Count)):fit.FirstVisible(index,view.Count);
+        int last=Math.Max(0,view.Count-fit.Count);
+        stripStart=start.HasValue?Math.Clamp(start.Value,0,last):fit.FirstVisible(index,view.Count);
+        StripNavigation.Visibility=StripScroll.Visibility=Vis(last>0);
+        StripScroll.Maximum=last;
+        // Keep the thumb grabbable even in folders with thousands of rows.
+        StripScroll.ViewportSize=Math.Max(fit.Count,22d*last/Math.Max(1,Strip.Height-6-22));
+        StripScroll.SmallChange=fit.Columns;StripScroll.LargeChange=fit.Count;
+        StripScroll.Value=stripStart;
+        StripTop.Visibility=Vis(stripStart>0);
+        StripRange.Text=fit.StripRange(stripStart,view.Count);
+        StripRange.SetResourceReference(TextBlock.ForegroundProperty,stripStart==0||stripStart==last?"Accent":"Muted");
+        StripScroll.ToolTip=StripRange.Text;
         thumbs.Cancel();thumbs=new();Strip.Children.Clear();
         for(int i=stripStart;i<Math.Min(view.Count,stripStart+fit.Count);i++)Strip.Children.Add(Tile(view[i],false,i));
+    }
+    void ScrollStrip(int first){
+        int target=Math.Clamp(first,0,Math.Max(0,view.Count-Strip.Rows*Strip.Columns));
+        if(target!=stripStart)FitStrip(true,target);
     }
     void ResizeStrip(double value){
         cfg.StripHeight=Math.Round(Math.Max(58,value));FitStrip();
@@ -99,9 +114,11 @@ public partial class Shell {
             if(e.Key is not (Key.Up or Key.Down or Key.Home))return;
             ResizeStrip(e.Key==Key.Home?85:Strip.ActualHeight+(e.Key==Key.Up?85:-85));db.Save();e.Handled=true;
         };
-        Strip.PreviewMouseWheel+=(_,e)=>{
+        StripTop.Click+=(_,_)=>ScrollStrip(0);
+        StripScroll.Scroll+=(_,e)=>ScrollStrip((int)Math.Round(e.NewValue));
+        StripArea.PreviewMouseWheel+=(_,e)=>{
             if(e.Delta==0)return;
-            FitStrip(true,stripStart-Math.Sign(e.Delta)*Strip.Columns);e.Handled=true;
+            ScrollStrip(stripStart-Math.Sign(e.Delta)*Strip.Columns);e.Handled=true;
         };
     }
     static FrameworkElement FolderIcon(bool active){
@@ -158,9 +175,10 @@ public partial class Shell {
             var width=e.NewSize.Width;
             FirstPage.Visibility=LastPage.Visibility=Vis(width>=755);
             TileSize.Width=width<755?78:115;
-            FilterIcon.Visibility=Vis(width>=700);
-            SaveFilter.Content=Caption("\uE734",width>=765?"Save view":"");
-            if(width<730){Type.Width=100;Sort.Width=104;Deep.Content="Subfolders";}
+            FilterIcon.Visibility=Vis(width>=815);
+            QuickChecks.Margin=width<750?new(0):new(18,0,0,0);
+            SaveFilter.Content=Caption("\uE734",width>=895?"Save view":"");
+            if(width<850){Type.Width=100;Sort.Width=104;Deep.Content="Subfolders";}
             else{Type.Width=112;Sort.Width=119;Deep.Content="Include subfolders";}
         };
         FirstPage.Click+=(_,_)=>GoPage(0);

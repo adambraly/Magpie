@@ -132,7 +132,7 @@ public partial class Shell {
                             codecs.SelectedIndex=2;form.Hardware.SelectedIndex=2;
                             check(form.Plan("",0,0) is {Auto:false,Codec:"AV1",Hardware:"nvenc",Format:"MKV"},"Manual AV1 enables NVENC");
                             codecs.SelectedIndex=3;
-                            check(form.Plan("",0,0) is {Codec:"VP9",Hardware:"CPU",Format:"WebM"},"VP9 switch resets encoder");
+                            check(form.Plan("",0,0) is {Codec:"VP9",Hardware:"CPU",Format:"MKV"},"VP9 switch resets encoder and keeps MKV");
                             codecs.SelectedIndex=0;
                         }
                         w.UpdateLayout();

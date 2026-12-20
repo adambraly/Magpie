@@ -66,7 +66,6 @@
      <Button x:Name="Clear" Style="{StaticResource Flat}" FontSize="16" Content="×" Width="26" MinHeight="26" Height="26" Padding="2,0" HorizontalAlignment="Right" Visibility="Collapsed"/>
     </Grid>
     <StackPanel Orientation="Horizontal" Grid.Column="2" VerticalAlignment="Center">
-     <Button x:Name="SelectMode" Content="Select" Height="36" Padding="10,5" Margin="0,0,10,0"/>
      <Border x:Name="LayoutMode" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Edge}" BorderThickness="1" CornerRadius="9" Padding="2">
       <StackPanel Orientation="Horizontal">
        <RadioButton x:Name="ViewerMode" GroupName="Layout" Style="{StaticResource Segment}" AutomationProperties.Name="Viewer" ToolTip="Show one file with thumbnails below">
@@ -81,17 +80,23 @@
    </Grid>
    <Border Grid.Row="1" x:Name="FilterLine" BorderBrush="{DynamicResource Edge}" BorderThickness="0,0,0,1" Padding="0,0,0,8" Margin="0,0,0,10">
     <DockPanel>
-     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+      <Button x:Name="SelectMode" Content="Select" Height="33" Padding="10,4" Margin="10,2,5,2" ToolTip="Select multiple files"/>
       <Button x:Name="SaveFilter" Style="{StaticResource Flat}" Foreground="{DynamicResource Muted}" FontSize="13" AutomationProperties.Name="Save view"/>
       <Button x:Name="Reload" Style="{StaticResource Flat}" Margin="0,1" Foreground="{DynamicResource Muted}" AutomationProperties.Name="Refresh folders"/>
      </StackPanel>
-     <StackPanel Orientation="Horizontal">
-      <Path x:Name="FilterIcon" Data="M0 1 H16 M3 6 H13 M6 11 H10" Stroke="{DynamicResource Muted}" StrokeThickness="1.55" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="2,0,8,0" VerticalAlignment="Center"/>
-      <ComboBox x:Name="Type" Width="116" FontSize="13" Margin="0,2" ToolTip="Filter by media type" AutomationProperties.Name="Media type"/>
-      <TextBlock Style="{StaticResource Note}" Margin="18,0,7,0" Text="Sort by" FontSize="13"/>
-      <ComboBox x:Name="Sort" Width="118" FontSize="13" Margin="0,2" ToolTip="Sort all results across every page" AutomationProperties.Name="Sort by"/>
-      <CheckBox x:Name="Deep" Content="Include subfolders" Margin="18,3,0,3" FontSize="13"/>
-     </StackPanel>
+     <WrapPanel Orientation="Horizontal">
+      <StackPanel Orientation="Horizontal">
+       <Path x:Name="FilterIcon" Data="M0 1 H16 M3 6 H13 M6 11 H10" Stroke="{DynamicResource Muted}" StrokeThickness="1.55" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="2,0,8,0" VerticalAlignment="Center"/>
+       <ComboBox x:Name="Type" Width="116" FontSize="13" Margin="0,2" ToolTip="Filter by media type" AutomationProperties.Name="Media type"/>
+       <TextBlock Style="{StaticResource Note}" Margin="18,0,7,0" Text="Sort by" FontSize="13"/>
+       <ComboBox x:Name="Sort" Width="118" FontSize="13" Margin="0,2" ToolTip="Sort all results across every page" AutomationProperties.Name="Sort by"/>
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" MinHeight="37" x:Name="QuickChecks">
+       <CheckBox x:Name="Deep" Content="Include subfolders" Margin="0,3,18,3" FontSize="13"/>
+       <CheckBox x:Name="AutoplayVideos" Content="Autoplay videos" Margin="0,3,0,3" FontSize="13" ToolTip="Start videos automatically when opened in Viewer"/>
+      </StackPanel>
+     </WrapPanel>
     </DockPanel>
    </Border>
    <Grid Grid.Row="2">
@@ -122,6 +127,11 @@
      </Grid>
      <DockPanel x:Name="TagBox" Grid.Row="3" Margin="0,0,0,1">
       <TextBlock x:Name="Position" Style="{StaticResource Note}" DockPanel.Dock="Right" Margin="12,0,5,0" FontSize="12" FontWeight="SemiBold"/>
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" x:Name="StripNavigation">
+       <TextBlock x:Name="StripRange" Style="{StaticResource Note}" Margin="5,0,0,0" FontSize="12" AutomationProperties.LiveSetting="Polite"/>
+       <Button x:Name="StripTop" Style="{StaticResource QuietAction}" Content="↑ Top" FontSize="12" MinHeight="23" Padding="7,2" Margin="9,0,0,0" ToolTip="Jump to the first thumbnails without changing the viewer"/>
+       <Border Width="1" Background="{DynamicResource Edge}" Margin="12,5,0,5"/>
+      </StackPanel>
       <ScrollViewer MaxHeight="83" VerticalScrollBarVisibility="Auto"><WrapPanel x:Name="Chips"/></ScrollViewer>
      </DockPanel>
      <Thumb x:Name="StripGrip" Grid.Row="4" Height="14" Cursor="SizeNS" Focusable="True" AutomationProperties.Name="Resize viewer thumbnails" ToolTip="Drag up for more rows  ·  Double-click to reset">
@@ -137,7 +147,10 @@
        </ControlTemplate.Triggers>
       </ControlTemplate></Thumb.Template>
      </Thumb>
-     <UniformGrid Grid.Row="5" Rows="1" x:Name="Strip" Height="85" ClipToBounds="True"/>
+     <DockPanel Grid.Row="5" x:Name="StripArea">
+      <ScrollBar DockPanel.Dock="Right" x:Name="StripScroll" Orientation="Vertical" Margin="2,3,0,3" Minimum="0" AutomationProperties.Name="Scroll thumbnails"/>
+      <UniformGrid Rows="1" x:Name="Strip" Height="85" ClipToBounds="True"/>
+     </DockPanel>
     </Grid></Border>
     <Grid x:Name="Gallery" Visibility="Collapsed">
      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>

@@ -164,7 +164,7 @@ public partial class Shell {
         fullscreen=!fullscreen;
         if(fullscreen){originalState=WindowState;WindowState=WindowState.Normal;WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;WindowState=WindowState.Maximized;}
         else{WindowState=WindowState.Normal;WindowStyle=WindowStyle.SingleBorderWindow;ResizeMode=ResizeMode.CanResize;WindowState=originalState;}
-        foreach(var el in new UIElement[]{Header,FilterLine,Footer,Rail,Details,TagBox,Strip,StripGrip})el.Visibility=Vis(!fullscreen);
+        foreach(var el in new UIElement[]{Header,FilterLine,Footer,Rail,Details,TagBox,StripArea,StripGrip})el.Visibility=Vis(!fullscreen);
         if(!fullscreen)Dispatcher.InvokeAsync(()=>FitStrip(true),DispatcherPriority.Loaded);
         ApplySidebar();Watch.Margin=fullscreen?new(0):new(0,0,0,3);Body.Margin=fullscreen?new(0):new(14,0,21,0);
     }

@@ -30,6 +30,18 @@ public partial class Shell{
         check(totalLabel.Text==286099.ToString("N0")&&totalLabel.ActualWidth>=36&&Offset(coast)==Offset(Path.Combine(root,"Alpine")),"six-digit count leaves icon and name aligned");
         folderCounts[coast]=count;
         check(view.Count==46,"includes test subfolders");
+        var playing=current;
+        ScrollStrip(view.Count);
+        check(StripRange.Text.StartsWith("Bottom")&&StripScroll.Value==StripScroll.Maximum,"last thumbnail range");
+        StripTop.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        check(stripStart==0&&StripRange.Text.StartsWith("Top")&&current==playing,"strip jump preserves viewer");
+        ChooseItem(24);Sort.SelectedItem="Largest";
+        check(index==0&&stripStart==0&&current?.Bytes==view.Max(v=>v.Bytes),"new sort opens largest file at the top");
+        Sort.SelectedItem="Name";
+        var autoplay=cfg.Autoplay;
+        AutoplayVideos.IsChecked=!autoplay;AutoplayVideos.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        check(cfg.Autoplay!=autoplay&&new PreferencesPanel(cfg).Autoplay.IsChecked==cfg.Autoplay,"quick autoplay syncs with settings");
+        AutoplayVideos.IsChecked=autoplay;AutoplayVideos.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         for(int i=0;i<view.Count;i++){if(i%5==0)view[i].Data.Favorite=true;view[i].Data.Tags.Add(new[]{"Landscape","Travel","Coast","To edit"}[i%4]);}
         DrawNav();DrawInfo();await Task.Delay(400);shot("Viewer");
         double Top(FrameworkElement control)=>control.TranslatePoint(new(),Rail).Y;
@@ -60,6 +72,8 @@ public partial class Shell{
         check(TileSize.Value==720&&layout.Columns<=Math.Ceiling(oldColumns/2d)&&tilePixels==GalleryLayout.LargePreview,"wheel and slider reach large gallery previews");
         TileSize.Value=originalTileSize;UpdateLayout();
         GoPage(1);check(page==1&&Tiles.Children.Count==Math.Min(capacity,view.Count-capacity),"second page");
+        Sort.SelectedItem="Smallest";check(page==0&&index==0&&gridAnchor==null,"gallery sort resets page and focus");
+        Sort.SelectedItem="Name";GoPage(1);
         int clicked=Math.Min(3,Tiles.Children.Count-1);
         ((Button)Tiles.Children[clicked]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         check(current==view[capacity+clicked]&&ViewerMode.IsChecked==true,"tile opens viewer");

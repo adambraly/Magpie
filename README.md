@@ -16,7 +16,7 @@ The download is unsigned. Windows may ask for confirmation. GPU encoding is opti
 
 ## Browse a library
 
-Shift + wheel changes thumbnail size. Open a file to switch to Viewer, drag the divider above the filmstrip to reveal more rows, or press Esc to return to Gallery. Use the sidebar and search together to narrow a large collection.
+Shift + wheel changes thumbnail size. Open a file to switch to Viewer, drag the divider above the filmstrip to reveal more rows, or press Esc to return to Gallery. Use the sidebar and search together to narrow a large collection. Change **Sort by** to start at the first result. **Autoplay videos** and **Select** are in the filter row.
 
 ![Gallery showing sample files and nested folders](docs/screenshots/gallery.png)
 
@@ -25,6 +25,7 @@ Shift + wheel changes thumbnail size. Open a file to switch to Viewer, drag the 
 - **Tag files** with T, or assign favorite tags to number keys in Settings.
 - **Review duplicates** with previews, selection rules and protected reference folders.
 - **Delete from Viewer** with Delete, then Enter. Esc cancels. The next file opens in the current order, or the preceding file at the end of the list.
+- **Choose audio and subtitles** per video. MKV keeps selected tracks and can embed matching subtitle files from the same folder.
 - **Compare HEVC and AV1** at full resolution and check estimated output sizes before adding a video to the encoding queue.
 
 | Encoding queue | Appearance settings |

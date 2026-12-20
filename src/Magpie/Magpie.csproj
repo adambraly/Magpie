@@ -15,7 +15,7 @@
     <Description>Media viewer and organizer</Description>
     <RootNamespace>Magpie</RootNamespace>
     <ApplicationIcon>Magpie.ico</ApplicationIcon>
-    <Version>1.7.0</Version>
+    <Version>1.8.0</Version>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <NuGetAudit>false</NuGetAudit>
     <EnableRuntimePackDownload Condition="'$(SelfContained)'=='false'">false</EnableRuntimePackDownload>

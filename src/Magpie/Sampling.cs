@@ -18,6 +18,11 @@ internal sealed record SamplePreset(string Codec,int Index){
 }
 internal sealed record SampleResult(SamplePreset Preset,Recipe Plan,string Device,string Retry,
     string[] Paths,long Bytes,long Low,long High){
+    internal SampleResult IncludingAudio(double seconds,double bps){
+        if(bps<=0)return this;
+        long bytes=checked((long)Math.Round(seconds*bps/8));
+        return this with{Bytes=Bytes+bytes,Low=Low+bytes,High=High+bytes};
+    }
     internal string Setting=>Plan.Hardware switch{
         "CPU"=>"CRF "+Plan.Quality,"nvenc"=>"CQ "+Plan.Quality,"amf"=>"QP "+Plan.Quality,_=>"Q "+Plan.Quality
     };
@@ -45,27 +50,64 @@ public static partial class Engine {
         double length=Math.Round(Math.Min(longer?8:5,seconds/(count*2)),3);
         return Enumerable.Range(0,count).Select(i=>new SampleScene(Math.Round(seconds*(i+.5)/count-length/2,3),length)).ToArray();
     }
-    internal static async Task<double> SampleAudioRate(Asset source,VideoSpec spec,Recipe plan,SampleScene[] scenes,CancellationToken token){
+    // Only a prefix reaches ffprobe. A missing Matroska seek index must never turn this
+    // optional estimate into a multi-gigabyte scan of the source.
+    internal const int AudioPrefixLimit=16*1024*1024;
+    internal static async Task CopyAudioPrefix(Stream source,Stream input,CancellationToken token){
+        byte[] buffer=new byte[64*1024];
+        int left=AudioPrefixLimit;
+        while(left>0){
+            int n=await source.ReadAsync(buffer.AsMemory(0,Math.Min(left,buffer.Length)),token);
+            if(n==0)return;
+            await input.WriteAsync(buffer.AsMemory(0,n),token);left-=n;
+        }
+    }
+    static async Task<string> AudioPackets(string path,CancellationToken token){
+        var info=Command("ffprobe",["-v","error","-protocol_whitelist","pipe","-probesize","2097152","-analyzeduration","2000000",
+            "-read_intervals","%+4","-select_streams","a","-show_entries","packet=stream_index,duration_time,size","-of","json","-i","pipe:0"]);
+        info.RedirectStandardInput=true;
+        using var probe=Process.Start(info)??throw new IOException("Could not start audio probe.");
+        using var stop=token.Register(()=>{try{probe.Kill(true);}catch{}});
+        var output=probe.StandardOutput.ReadToEndAsync(token);
+        var errors=probe.StandardError.ReadToEndAsync(token);
+        try{
+            using var file=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite,65536,FileOptions.Asynchronous|FileOptions.SequentialScan);
+            await CopyAudioPrefix(file,probe.StandardInput.BaseStream,token);
+        }catch(IOException){ /* ffprobe may finish its interval and close stdin first. */ }
+        finally{try{probe.StandardInput.Close();}catch(IOException){}}
+        await probe.WaitForExitAsync(token);
+        await errors;
+        return await output;
+    }
+    internal static async Task<double> SampleAudioRate(Asset source,VideoSpec spec,Recipe plan,CancellationToken token){
+        token.ThrowIfCancellationRequested();
         if(plan.Audio=="Remove"||spec.Audios==0)return 0;
         if(plan.Audio=="Compress")return 160000d*spec.Audios;
         if(spec.AudioBps>0)return spec.AudioBps;
-        // Matroska often omits stream bitrates. Count packets in the selected regions, once for all presets.
-        var intervals=string.Join(",",scenes.Select(s=>Num(s.Start)+"%+"+Num(s.Seconds)));
-        string data;
+        using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(5));
         try{
-            data=await Run("ffprobe",["-v","error","-protocol_whitelist","file,pipe","-read_intervals",intervals,
-                "-select_streams","a","-show_entries","packet=stream_index,duration_time,size","-of","json","-i",source.FileName],token);
-        }catch(EncoderError){token.ThrowIfCancellationRequested();return -1;}
-        using var doc=JsonDocument.Parse(data);
-        if(!doc.RootElement.TryGetProperty("packets",out var packets))return -1;
-        var tracks=packets.EnumerateArray().GroupBy(p=>p.GetProperty("stream_index").GetInt32()).ToList();
-        double total=0;
-        foreach(var track in tracks){
-            double time=track.Sum(p=>p.TryGetProperty("duration_time",out var d)?Parse(d.ToString()):0);
-            if(time<=0)return -1;
-            total+=8*track.Sum(p=>Parse(p.GetProperty("size").ToString()))/time;
+            var ct=timeout.Token;
+            string data=await Task.Run(()=>AudioPackets(source.FileName,ct),ct).WaitAsync(ct);
+            using var doc=JsonDocument.Parse(data);
+            if(!doc.RootElement.TryGetProperty("packets",out var packets))return -1;
+            var groups=packets.EnumerateArray().ToLookup(p=>p.GetProperty("stream_index").GetInt32());
+            var audio=spec.Tracks?.Where(t=>t.Kind=="audio").ToArray();
+            int[] indexes=audio?.Select(t=>t.Index).ToArray()??groups.Select(g=>g.Key).ToArray();
+            if(indexes.Length!=spec.Audios)return -1;
+            double total=0;
+            foreach(int i in indexes){
+                double known=audio?.First(t=>t.Index==i).BitRate??0;
+                if(known>0){total+=known;continue;}
+                double time=groups[i].Sum(p=>Parse(Prop(p,"duration_time")));
+                double bytes=groups[i].Sum(p=>Parse(Prop(p,"size")));
+                if(time<.25||bytes<=0)return -1;
+                total+=8*bytes/time;
+            }
+            return total;
+        }catch(Exception ex)when(ex is IOException or JsonException or OperationCanceledException or System.ComponentModel.Win32Exception or UnauthorizedAccessException){
+            token.ThrowIfCancellationRequested();return -1;
         }
-        return tracks.Count==spec.Audios?total:-1;
     }
     internal static (long Total,long Low,long High) Project(double entire,double audioBps,List<(long Bytes,double Seconds)> samples){
         if(samples.Count==0||samples.Any(s=>s.Bytes<=0||s.Seconds<=0))throw new IOException("No usable sample data.");
@@ -75,12 +117,13 @@ public static partial class Engine {
     }
 
     internal static async Task<SampleResult> TestPreset(Asset source,VideoSpec spec,SampleScene[] scenes,Recipe basis,
-        SamplePreset preset,double audioBps,SampleWorkspace workspace,Action<string> status,CancellationToken token){
+        SamplePreset preset,double audioBps,SampleWorkspace workspace,Action<string> status,CancellationToken token,Action<int>? completed=null){
         var plan=preset.Apply(basis);
         var device=await Resolve(plan,token);
         SampleResult? comparison=null;
         if(device=="CPU")status("Waiting for CPU");
         await WithFallback(plan,spec,device,async (route,retry)=>{
+            completed?.Invoke(0);
             List<string> paths=[];
             List<(long Bytes,double Seconds)> measured=[];
             // Restart all scenes on fallback so one estimate always represents one encoder.
@@ -98,6 +141,7 @@ public static partial class Engine {
                        Math.Abs(sample.Seconds-scene.Seconds)>Math.Max(.45,scene.Seconds*.1))
                         throw new EncoderError("Sample duration or codec could not be verified.");
                     measured.Add((new FileInfo(path).Length,sample.Seconds));
+                    completed?.Invoke(measured.Count);
                 }
                 FileSnapshot.Of(source).Check();
                 var size=Project(spec.Seconds,audioBps,measured);

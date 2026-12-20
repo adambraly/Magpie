@@ -180,6 +180,7 @@ public partial class Shell {
         settings.Save.Click+=(_,_)=>{if(settings.TrySave(cfg))dlg.DialogResult=true;};
         if(dlg.ShowDialog()!=true)return;
         db.Save();SetTheme();
+        AutoplayVideos.IsChecked=cfg.Autoplay;
         if(watching!=cfg.Watch)WatchFolders();
         if(IsFilm&&loop!=null)MarkActive(loop,cfg.Loop);
         DrawNav();if(running)_=Drain();

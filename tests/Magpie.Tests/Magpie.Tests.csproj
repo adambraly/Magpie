@@ -12,6 +12,7 @@
     <Compile Include="../../src/Magpie/Acceleration.cs" />
     <Compile Include="../../src/Magpie/EncodingPool.cs" />
     <Compile Include="../../src/Magpie/Sampling.cs" />
+    <Compile Include="../../src/Magpie/MediaTracks.cs" />
     <Compile Include="../../src/Magpie/NativePreview.cs" />
     <Compile Include="../../src/Magpie/GalleryLayout.cs" />
     <Compile Include="../../src/Magpie/BrowseOrder.cs" />

@@ -1,8 +1,8 @@
 namespace Magpie;
 
-public record VideoSpec(double Seconds,int Width,int Height,string Codec,int Audios,int Subs,string Color,string Pixel,double Fps=0,double AudioBps=0);
+public record VideoSpec(double Seconds,int Width,int Height,string Codec,int Audios,int Subs,string Color,string Pixel,double Fps=0,double AudioBps=0,MediaTrack[]? Tracks=null,int Attachments=0);
 public enum Destination {Beside,Review,Subfolder,Custom}
-public record Recipe(bool Auto=true,string Codec="HEVC",string Format="MKV",int Quality=24,int Height=0,int Fps=0,string Audio="Copy",string Hardware="auto",int Minimum=10,int Target=0,string Folder="",double Start=0,double End=0,Destination SaveAs=Destination.Beside,bool Suffix=false,bool HardwareDecode=true);
+public record Recipe(bool Auto=true,string Codec="HEVC",string Format="MKV",int Quality=24,int Height=0,int Fps=0,string Audio="Copy",string Hardware="auto",int Minimum=10,int Target=0,string Folder="",double Start=0,double End=0,Destination SaveAs=Destination.Beside,bool Suffix=false,bool HardwareDecode=true,TrackChoice? Tracks=null);
 public record Result(string? Output,long Size,string Note,string Encoder="",string Retry="");
 public static partial class Engine {
     public static string Bin="";
@@ -39,10 +39,9 @@ public static partial class Engine {
         return output;
     }
     public static async Task<VideoSpec> Probe(string path,CancellationToken ct) {
-        var json=await Run("ffprobe",["-v","error","-protocol_whitelist","file,pipe","-show_entries","format=duration:stream=codec_type,width,height,codec_name,pix_fmt,color_transfer,avg_frame_rate,r_frame_rate,bit_rate:stream_disposition=attached_pic","-of","json","-i",path],ct);
+        var json=await Run("ffprobe",["-v","error","-protocol_whitelist","file,pipe","-show_entries","format=duration:"+StreamFields,"-of","json","-i",path],ct);
         using var doc=JsonDocument.Parse(json);
         var streams=doc.RootElement.GetProperty("streams").EnumerateArray().ToList();
-        string Prop(JsonElement obj,string k)=>obj.TryGetProperty(k,out var x)?x.ToString():"";
         var v=streams.FirstOrDefault(s=>Prop(s,"codec_type")=="video"&&(!s.TryGetProperty("disposition",out var disp)||Prop(disp,"attached_pic")!="1"));
         if(v.ValueKind!=JsonValueKind.Object)throw new IOException("No video stream found.");
         static double Rate(string fraction){
@@ -50,10 +49,11 @@ public static partial class Engine {
             return p.Length==2&&Parse(p[1])>0?Parse(p[0])/Parse(p[1]):0;
         }
         double fps=Rate(Prop(v,"avg_frame_rate"));
-        var rates=streams.Where(s=>Prop(s,"codec_type")=="audio").Select(s=>Parse(Prop(s,"bit_rate"))).ToList();
-        return new(Parse(Prop(doc.RootElement.GetProperty("format"),"duration")),(int)Parse(Prop(v,"width")),(int)Parse(Prop(v,"height")),Prop(v,"codec_name"),
-            rates.Count,streams.Count(s=>Prop(s,"codec_type")=="subtitle"),Prop(v,"color_transfer"),Prop(v,"pix_fmt"),
-            fps>0?fps:Rate(Prop(v,"r_frame_rate")),rates.All(n=>n>0)?rates.Sum():0);
+        double seconds=Parse(Prop(doc.RootElement.GetProperty("format"),"duration"));
+        var tracks=streams.Where(s=>Prop(s,"codec_type") is "audio" or "subtitle").Select(s=>ReadTrack(s,seconds));
+        return WithTracks(new(seconds,(int)Parse(Prop(v,"width")),(int)Parse(Prop(v,"height")),Prop(v,"codec_name"),
+            0,0,Prop(v,"color_transfer"),Prop(v,"pix_fmt"),fps>0?fps:Rate(Prop(v,"r_frame_rate")),
+            Attachments:streams.Count(s=>Prop(s,"codec_type")=="attachment")),tracks);
     }
     static List<string> Base()=>["-nostdin","-hide_banner","-loglevel","error","-n","-protocol_whitelist","file,pipe"];
     public static async Task Still(string path,long ms,string dest,bool small,CancellationToken ct,bool videoOnly=false,int edge=GalleryLayout.StandardPreview){
@@ -68,11 +68,15 @@ public static partial class Engine {
         if(route.Nvdec)a.AddRange(["-hwaccel","cuda","-hwaccel_output_format","cuda"]);
         if(start>0)a.AddRange(["-ss",Num(start)]);
         a.AddRange(["-i",src.FileName]);
+        var inputs=SideInputs(spec,test);
+        foreach(string file in inputs){
+            a.AddRange(["-protocol_whitelist","file","-format_whitelist",SubtitleFormats]);
+            if(start>0)a.AddRange(["-ss",Num(start)]);
+            a.AddRange(["-i",file]);
+        }
         if(duration>0)a.AddRange(["-t",Num(duration)]);
         a.AddRange(["-map","0:V:0","-map_metadata","0"]);
-        if(r.Audio!="Remove")a.AddRange(["-map","0:a?","-c:a",r.Audio=="Copy"?"copy":r.Format=="WebM"?"libopus":"aac"]);
-        if(r.Audio=="Compress")a.AddRange(["-b:a","160k"]);
-        if(r.Format=="MKV"&&!test)a.AddRange(["-map","0:s?","-c:s","copy","-map","0:t?","-c:t","copy"]);
+        MapTracks(a,spec,r,inputs,test);
         if(test||r.End>0)a.AddRange(["-map_chapters","-1"]);
         var codec=CodecName(r.Codec,route.Device);
         a.AddRange(["-c:v",codec,"-threads","4"]);
@@ -129,6 +133,13 @@ public static partial class Engine {
         if(spec.Seconds<=0)throw new IOException("Video has no reliable duration.");
         if(r.End>0&&(r.End<=r.Start||r.Start<0||r.End>spec.Seconds+0.5))throw new IOException("Invalid clip boundaries.");
         if(r.Auto&&(spec.Color is "smpte2084" or "arib-std-b67"||spec.Pixel.Contains("12")||spec.Pixel.Contains("yuva")))return new(null,0,"Skipped special color format. Review manually.");
+        report(0,"Checking audio and subtitles");
+        var selected=r.Tracks?.External??[];
+        foreach(var file in selected)file.Check();
+        spec=SelectedTracks(src,await DiscoverTracks(src,spec,selected.Select(f=>f.Path),ct),r);
+        ValidateTracks(spec,r.Format);
+        if((r.Tracks?.SubtitleCount is int count&&count!=spec.Subs)||selected.Except(SubtitleFiles(spec.Tracks!)).Any())
+            throw new IOException("Subtitle files changed. Review Audio & subtitles.");
         report(0,r.Hardware=="CPU"?"Waiting for CPU":"Checking hardware");
         string device=await Resolve(r,ct);
         if(device=="CPU"&&r.Hardware!="CPU")report(0,"Hardware unavailable · Waiting for CPU");
@@ -174,12 +185,13 @@ public static partial class Engine {
             if(!file.Exists||file.Length<=0)throw new IOException("Empty output.");
             if(r.Auto&&file.Length>=src.Bytes*(1-r.Minimum/100d))return new(null,0,"Skipped · actual savings below "+r.Minimum+"%");
             var check=await Probe(tmp,ct);
-            if(Math.Abs(check.Seconds-len)>Math.Max(1.5,len*.008)||check.Seconds<=0||check.Width==0||check.Height==0||
-                (r.Audio!="Remove"&&check.Audios!=spec.Audios)||(r.Format=="MKV"&&r.End<=0&&check.Subs!=spec.Subs))
+            if(Math.Abs(check.Seconds-len)>Math.Max(1.5,len*.008)||check.Seconds<=0||check.Width==0||check.Height==0)
                 throw new IOException("Output failed stream or duration checks.");
+            VerifyTracks(spec,check,r);
             var verify=Base();verify.AddRange(["-xerror","-ss",Num(check.Seconds*.46),"-i",tmp,"-map","0:V:0","-frames:v","1","-f","null","-"]);
             await Run("ffmpeg",verify,ct);ct.ThrowIfCancellationRequested();
             FileSnapshot.Of(src).Check();
+            foreach(var sidecar in SubtitleFiles(spec.Tracks!))sidecar.Check();
             long size=file.Length;
             string path=PublishCopy(tmp,folder,OutputName(src.Name,r),ct);
             return new(path,size,Size(src.Bytes)+" → "+Size(size)+"   ·   "+EncodeStats.Difference(src.Bytes,size));

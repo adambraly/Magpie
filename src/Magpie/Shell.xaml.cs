@@ -42,7 +42,9 @@ public partial class Shell:Window {
         Sort.ItemsSource=new[]{"Name","Newest","Oldest","Largest","Smallest","Folder","Shuffle"};
         Type.SelectedIndex=Sort.SelectedIndex=0;Deep.IsChecked=cfg.Deep;
         Type.SelectionChanged+=(_,_)=>{if(!hold)Filter();};
-        Sort.SelectionChanged+=(_,_)=>{if(!hold)Filter();};
+        Sort.SelectionChanged+=(_,_)=>{if(!hold)Filter(fromTop:true);};
+        AutoplayVideos.IsChecked=cfg.Autoplay;
+        AutoplayVideos.Click+=(_,_)=>{cfg.Autoplay=AutoplayVideos.IsChecked==true;db.Save();};
         Deep.Click+=(_,_)=>{cfg.Deep=Deep.IsChecked==true;db.Save();Filter();};
         FindBox.TextChanged+=(_,_)=>{Hint.Visibility=Vis(FindBox.Text=="");Clear.Visibility=Vis(FindBox.Text!="");if(!hold){search.Stop();search.Start();}};
         search.Tick+=(_,_)=>{search.Stop();Filter();};
@@ -290,7 +292,7 @@ public partial class Shell:Window {
             foreach(var saved in cfg.Saved){
                 var btn=NavItem(CollectionsNav,"saved:"+saved.Title,saved.Title,"\uE71C",run:()=>{
                     hold=true;scope=saved.Scope;FindBox.Text=saved.Query;Sort.SelectedItem=saved.Order;Type.SelectedItem=saved.Kind;Deep.IsChecked=saved.Recursive;hold=false;
-                    Filter();DrawNav();Heading.Text=saved.Title;
+                    Filter(fromTop:true);DrawNav();Heading.Text=saved.Title;
                 });
                 Menu(btn,"Remove smart folder",()=>{cfg.Saved.Remove(saved);db.Save();DrawNav();});
             }
@@ -307,7 +309,7 @@ public partial class Shell:Window {
         selected.Clear();DrawNav();Filter();
     }
     string ScopeName=>scope switch{"star"=>"Favorites","none"=>"Untagged","resume"=>"Continue watching","dupes"=>"Exact duplicates",_ when scope.StartsWith("tag:")=>scope[4..],_ when scope.StartsWith("dir:")=>new DirectoryInfo(scope[4..]).Name,_=>"All media"};
-    void Filter(string? focus=null,bool preserve=false){
+    void Filter(string? focus=null,bool preserve=false,bool fromTop=false){
         if(closing)return;
         string media=Type.SelectedItem as string??"All types";
         var terms=FindBox.Text.Split(' ',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries);
@@ -326,7 +328,7 @@ public partial class Shell:Window {
         Summary.Text=$"{view.Count:N0} {(view.Count==1?"item":"items")}    ·    {Util.Size(view.Sum(a=>a.Bytes))}";
         Summary.ToolTip=scope.StartsWith("dir:")?scope[4..]:$"{Summary.Text}   ·   {dirs.Count:N0} folders in library";
         if(!preserve)selected.Clear();else if(selected.Count>0)selected.IntersectWith(view.Select(a=>a.FileName));
-        var target=focus??current?.FileName??(preserve&&grid?gridAnchor:null);
+        var target=fromTop?null:focus??current?.FileName??(preserve&&grid?gridAnchor:null);
         int n=BrowseOrder.Locate(view,target,previous,index,preserve&&!grid);
         index=n<0?0:n;
         if(!preserve||focus!=null||n>=0)page=index/PageSize;

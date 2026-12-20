@@ -1,4 +1,4 @@
-# Magpie 1.7.0
+# Magpie 1.8.0
 
 Download the Windows x64 ZIP and extract the entire folder before opening **Magpie.exe**. Keep the **ffmpeg** and **libvlc** folders alongside it. If an older version is open, let its encoding queue finish before closing it. Magpie reuses the existing catalog, tags, saved folders, recovery records and settings. A custom display name stays in place. To restore the default, clear **Settings → Appearance → App name** and save.
 
@@ -37,10 +37,10 @@ The library shortcuts stay at the top of the sidebar as you scroll through folde
 - Drag the divider on the right edge of the sidebar to change its width. The width is saved. Double-click the divider to reset it. Hover over a folder to see its full path.
 - Expand a folder using its arrow. Turn **Include subfolders** off to see only files in that folder. Right-click a library root to remove it from the library without deleting its files.
 - **Viewer** and **Gallery** at the top show which view is active. Click any thumbnail to open it in Viewer. Press **Esc** to see that file highlighted in Gallery. In fullscreen, press **Esc** once to exit fullscreen and again for Gallery.
-- **Gallery** fits complete rows to your window. Thumbnails keep the whole picture in view. Hold **Shift** and scroll up over the grid for larger thumbnails or down for more files per page. **Ctrl** works too. You can zoom from eight thumbnails across at the old limit to four or even three in the same window. Larger previews load as needed and may take a moment the first time on a network share. Use **−** and **+** at the bottom right or drag the slider between them. Double-click the slider to reset. Scroll without a modifier to change pages. The media type filter and **Sort by** apply across all pages.
-- In **Viewer**, drag the handle above the thumbnail strip up to see more rows or down for a bigger picture. Double-click to reset. Scroll over the strip to browse one row at a time. Magpie remembers your thumbnail size and strip height.
+- **Gallery** fits complete rows to your window. Thumbnails keep the whole picture in view. Hold **Shift** and scroll up over the grid for larger thumbnails or down for more files per page. **Ctrl** works too. You can zoom from eight thumbnails across at the old limit to four or even three in the same window. Larger previews load as needed and may take a moment the first time on a network share. Use **−** and **+** at the bottom right or drag the slider between them. Double-click the slider to reset. Scroll without a modifier to change pages. The media type filter and **Sort by** apply across all pages. Choosing a different sort order opens the first result in Viewer or the first page in Gallery. **Select** sits in the filter row beside Save view.
+- In **Viewer**, drag the handle above the thumbnail strip up to see more rows or down for a bigger picture. Double-click to reset. Scroll over the strip to browse one row at a time or drag its scrollbar. The thumbnail range shows **Top** or **Bottom** at either end. Click **↑ Top** to return to the first thumbnails while keeping your current file open. Magpie remembers your thumbnail size and strip height.
 - Click the page number or press **Ctrl+G**, type a page and press **Enter**. Use **Page Up** and **Page Down** between pages. The outer buttons take you to the first and last pages.
-- Hover over a video to sample several frames. Videos start paused unless you enable autoplay in Settings.
+- Hover over a video to sample several frames. Use **Autoplay videos** beside the filters to start videos when you open them. It shares the preference in Settings → Playback. Changing it leaves the current video alone.
 - Scroll the mouse wheel to zoom photos, drag to pan, and choose **Fit** to reset. Rotation is a viewing preference saved in your catalog.
 - Animated GIFs start playing on a loop. Press **Space** to pause or resume, **.** to advance one frame, or **L** to toggle looping. Use the timeline or speed list to inspect motion. Zoom and pan as you would for a photo.
 - The three dots by the filename open bookmarks, clip export, frame capture and the file location. The player remembers your position in longer videos.
@@ -95,9 +95,20 @@ Magpie renames confirmed deletions to `.magpie-deleted-…bak` files in their ex
 
 ## Make a smaller copy
 
+### Choose audio and subtitles
+
+Open **Make smaller → Audio & subtitles** to see the tracks for each video. Check the languages and versions you want to keep. The picker distinguishes tracks inside the video from external subtitle files. It shows the source format, flags and approximate track size when available. Select a different video in the dropdown to edit another file in a batch. **Apply** keeps the choices for this encode. Cancel discards edits.
+
+![Audio and subtitle choices for a video with embedded audio and a separate forced subtitle file](https://raw.githubusercontent.com/adambraly/Magpie/v1.8.0/docs/screenshots/tracks.png)
+
+- Both Auto and Manual start with **MKV**. All audio and subtitle tracks are selected by default. Auto copies the selected audio. Manual can compress, copy or remove audio.
+- For `Movie.mkv`, Magpie looks beside the video for names such as `Movie.srt`, `Movie.en.forced.srt` and `Movie.ja.ass`. It recognizes common language labels, regional variants and flags such as forced, default, SDH and CC. Use **Add subtitles** to pick files with different names or locations. Check the list if multiple files have similar names.
+- Selected subtitles become switchable tracks inside the MKV. Magpie leaves external files in place. It copies compatible tracks, including ASS and PGS, and embedded attachments such as fonts. MP4 timed text and some other text formats are converted to SubRip. Styling can change during conversion. Captions already drawn on the image stay part of the picture.
+- To make **MP4** or **WebM**, explicitly uncheck subtitles for each affected video. Magpie stops the job if subtitles are still selected, unreadable or unsupported. It checks the saved track counts and verifies MKV languages, titles and key flags before offering the output. Check timing and appearance in your player before approving a replacement.
+
 ### Compare samples before committing to a full encode
 
-Open **Make smaller → Compare samples**. Magpie reads the original codec, dimensions, frame rate, duration and average total bitrate. Testing starts immediately. You can stop at any point and still inspect completed results. No full-length video is queued from this window.
+Open **Make smaller → Compare samples**. Magpie reads the original codec, dimensions, frame rate, duration and average total bitrate. The window reports elapsed time and completed scenes. Video tests can run while the audio estimate finishes. If copied tracks have no bitrate metadata, the optional audio check uses at most the first 16 MiB and waits up to five seconds. The limit applies only to that audio estimate. Opening the file and seeking video scenes can still take longer on a network drive. You can stop at any point and still inspect completed results. No full-length video is queued from this window.
 
 1. **Quick** tests up to three matching five-second scenes spread across the video. Choose **Extended** for up to five eight-second scenes. Short videos use fewer or shorter scenes. Both codecs use the same source times. To change coverage or the sample video while tests are running, select **Stop tests** first.
 2. Each row shows the actual encoder, quality setting, estimated full size and percentage change. **High**, **Balanced** and **Smaller file** correspond to the three Manual settings shown below. Quality numbers are specific to each encoder and codec.
@@ -113,12 +124,12 @@ Open **Make smaller → Compare samples**. Magpie reads the original codec, dime
 
 Estimates use the measured sizes and durations of the encoded samples, plus audio at the original or selected bitrate. The displayed range shows how much individual scenes varied. Scene changes, extra keyframes, subtitle tracks, attachments and container overhead can affect the final size. If copied audio cannot be measured, the window flags video-only estimates. The original is never changed by testing.
 
-Tests keep the chosen resolution, frame rate and audio policy. Both codecs use MKV when starting from Auto or WebM. Manual MP4 stays MP4. Each result identifies the encoder that actually succeeded, including any CPU fallback. Sample files live temporarily in the local preview cache. Closing or rerunning cleans them up. Clip export and sources that require special color handling are excluded from these comparisons.
+Test clips contain video alone. Size estimates account for the selected audio, and the full encode uses your track choices. Both codecs use MKV when starting from Auto or WebM. Manual MP4 stays MP4. Each result identifies the encoder that actually succeeded, including any CPU fallback. Sample files live temporarily in the local preview cache. Closing or rerunning cleans them up. Clip export and sources that require special color handling are excluded from these comparisons.
 
 ### Queue and review
 
 1. Open a video, or select several files, then choose **Make smaller**. Photos and already queued files are excluded.
-2. **Auto** starts with HEVC in MKV. Choose **AV1** for an alternative. Auto keeps the resolution and frame rate, copies audio, and retains supported subtitles and attachments. For videos longer than 12 seconds it tests three short sections before committing to the full encode. Short videos go straight to the full encode. The default minimum saving is 10%. Magpie also checks the final size and discards copies below the threshold. Some HDR and high-bit-depth sources are skipped for manual review.
+2. **Auto** starts with HEVC in MKV. Choose **AV1** for an alternative. Auto keeps the resolution and frame rate, copies selected audio, and retains selected subtitles and embedded attachments. For videos longer than 12 seconds it tests three short sections before committing to the full encode. Short videos go straight to the full encode. The default minimum saving is 10%. Magpie also checks the final size and discards copies below the threshold. Some HDR and high-bit-depth sources are skipped for manual review.
 3. **Manual** lets you choose the codec, container, encoder, quality, resolution, frame rate, audio and optional approximate size. A size target overrides quality. Use MKV to retain supported subtitle streams. Some audio formats cannot be copied into MP4. Manual encodes may increase file size.
 4. **Beside original** is the default. The output uses the original base name with the extension for its new format. For example, `Lake.mp4` becomes `Lake.mkv` in Auto. If the name is taken, the copy gets a number. Check **Add “ - compressed”** if you want a suffix. You can still choose a **Compressed subfolder** or a custom folder. Clip exports always get separate names.
 5. Choose **Replace after preview** to review each successful output before promoting it. The original and a separate copy stay in the original folder. Click **Queue**. The app checks stream counts, duration and a sample decode. Keep the app open until encoding completes. You can cancel a job or pause between files.
