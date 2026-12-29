@@ -21,6 +21,7 @@ public sealed class Options {
         set=>name=string.IsNullOrWhiteSpace(value)||value.Trim()=="Media Shelf"?DefaultName:value.Trim();
     }
     public List<string> Roots {get;set;}=[];
+    public List<string> RecentFolders {get;set;}=[];
     public List<Search> Saved {get;set;}=[];
     public List<Transfer> Undo {get;set;}=[];
     public List<PendingReview> Pending {get;set;}=[];

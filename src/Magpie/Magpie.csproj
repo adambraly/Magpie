@@ -15,12 +15,22 @@
     <Description>Media viewer and organizer</Description>
     <RootNamespace>Magpie</RootNamespace>
     <ApplicationIcon>Magpie.ico</ApplicationIcon>
-    <Version>1.9.1</Version>
+    <Version>1.9.4</Version>
+    <WebpPackage>photosauce.nativecodecs.libwebp</WebpPackage>
+    <WebpVersion>1.6.0-preview1</WebpVersion>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <NuGetAudit>false</NuGetAudit>
     <EnableRuntimePackDownload Condition="'$(SelfContained)'=='false'">false</EnableRuntimePackDownload>
     <IncludeNativeLibrariesForSelfExtract Condition="'$(SelfContained)'=='true'">true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
+  <!-- Only the x64 reference decoder and demuxer are used. No managed plugin or encoder. -->
+  <ItemGroup>
+    <PackageDownload Include="$(WebpPackage)" Version="[$(WebpVersion)]" />
+    <Content Include="$(NuGetPackageRoot)/$(WebpPackage)/$(WebpVersion)/runtimes/win-x64/native/webp.dll;$(NuGetPackageRoot)/$(WebpPackage)/$(WebpVersion)/runtimes/win-x64/native/webpdemux.dll"
+             Link="webp/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <Content Include="../../docs/licenses/libwebp-*.txt;../../docs/licenses/PhotoSauce-*.txt"
+             Link="licenses/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
   <!-- A framework-dependent Windows build uses the installed desktop runtime. -->
   <Target Name="UseInstalledRuntime" AfterTargets="ProcessFrameworkReferences" Condition="'$(SelfContained)'=='false'">
     <ItemGroup><RuntimePack Remove="@(RuntimePack)" /></ItemGroup>

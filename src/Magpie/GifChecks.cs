@@ -39,7 +39,7 @@ internal static class GifChecks {
         check(gif.Compose(2,default).SequenceEqual([red,red,blue]),"GIF restore previous and transparent pixel");
         check(gif.Compose(3,default).SequenceEqual([green,0,0]),"GIF restore background");
         check(gif.Compose(1,default).SequenceEqual([red,green,red]),"GIF seek backwards recomposes");
-        var clock=new GifClock(gif,()=>{});
+        var clock=new AnimationClock(gif,()=>{});
         clock.Step();check(clock.Next().Frame==1&&!clock.Playing,"GIF step once and pause");
         clock.Seek(185);clock.Speed(.5);check(clock.Next().Frame==2,"GIF seek and rate");
         clock.Toggle();check(clock.Playing,"GIF resume");clock.Toggle();

@@ -35,7 +35,7 @@ public partial class Shell {
         current.Data.Resume=!ended&&len>10000&&t>2000&&t<len-3000?t:0;db.Put(current);
     }
     void StopMedia(){
-        gif=null;media.Cancel();Remember();player?.Stop();Film.Visibility=Visibility.Collapsed;Photo.Source=null;
+        animation=null;media.Cancel();Remember();player?.Stop();Film.Visibility=Visibility.Collapsed;Photo.Source=null;
         pointA=pointB=-1;ended=seeking=false;
     }
     async void ChooseItem(int n,bool force=false){
@@ -61,9 +61,9 @@ public partial class Shell {
                 player??=new Player();
                 player.Start(next.FileName,Film.Handle,next.Data.Resume,cfg.Volume,!cfg.Autoplay&&!sliding);
                 player.Rate(1);
-            }else if(next.Ext=="gif"){
-                MediaError.Text="Loading GIF…";
-                await ShowGif(next,token);
+            }else if(next.Ext is "gif" or "webp"){
+                MediaError.Text=next.Ext=="gif"?"Loading GIF…":"Loading WebP…";
+                await ShowAnimation(next,token);
             }else{
                 MediaError.Text="Loading…";
                 var src=await Pictures.Load(next,false,token);
@@ -72,7 +72,7 @@ public partial class Shell {
                 PathLabel.Text+="   ·   "+src.PixelWidth+" × "+src.PixelHeight;
             }
         }catch(Exception ex)when(!token.IsCancellationRequested){
-            if(gif!=null){gif=null;DrawControls();}
+            if(animation!=null){animation=null;DrawControls();}
             Film.Visibility=Visibility.Collapsed;MediaError.Text="Unable to display "+next.Name+".\n"+ex.GetBaseException().Message;
         }catch(OperationCanceledException){}catch(Exception)when(token.IsCancellationRequested){}
     }
@@ -108,7 +108,7 @@ public partial class Shell {
     void DrawControls(){
         Transport.Children.Clear();RightBtns.Children.Clear();PhotoBtns.Children.Clear();
         Transport.Children.Add(IconBtn("\uE892","Previous  ·  Left",()=>ChooseItem(index-1)));
-        bool motion=IsFilm||gif!=null;
+        bool motion=IsFilm||animation!=null;
         if(motion){play=Btn("",TogglePlay,"\uE768","PlayButton","Play or pause  ·  Space");Transport.Children.Add(play);}
         Transport.Children.Add(IconBtn("\uE893","Next  ·  Right",()=>ChooseItem(index+1)));
         Seek.Visibility=Vis(motion);PhotoBtns.Visibility=Vis(!motion);
@@ -118,11 +118,11 @@ public partial class Shell {
             rate.SelectionChanged+=(_,_)=>{
                 if(rate.SelectedIndex<0)return;
                 float speed=new float[]{.25f,.5f,.75f,1,1.25f,1.5f,2,3}[rate.SelectedIndex];
-                if(gif!=null)gif.Speed(speed);else player?.Rate(speed);
+                if(animation!=null)animation.Speed(speed);else player?.Rate(speed);
             };
             RightBtns.Children.Add(rate);
-            loop=IconBtn("\uE8EE","Loop  ·  L",ToggleLoop);RightBtns.Children.Add(loop);MarkActive(loop,gif?.Repeat??cfg.Loop);
-            if(gif!=null){
+            loop=IconBtn("\uE8EE","Loop  ·  L",ToggleLoop);RightBtns.Children.Add(loop);MarkActive(loop,animation?.Repeat??cfg.Loop);
+            if(animation!=null){
                 RightBtns.Children.Add(Btn("Fit",()=>Magnify(0),"","Flat"));
             }else{
             var sound=Glyph("\uE767","Muted",15);sound.Margin=new(6,0,3,0);RightBtns.Children.Add(sound);
@@ -140,20 +140,20 @@ public partial class Shell {
     }
     void MarkActive(Button b,bool on)=>b.SetResourceReference(BackgroundProperty,on?"Tint":"Surface");
     void ToggleLoop(){
-        if(gif!=null){gif.Repeat=!gif.Repeat;GifControls();return;}
+        if(animation!=null){animation.Repeat=!animation.Repeat;AnimationControls();return;}
         cfg.Loop=!cfg.Loop;MarkActive(loop,cfg.Loop);db.Save();
     }
     void Rotate(){if(current==null||IsFilm)return;current.Data.Rotation=(current.Data.Rotation+90)%360;TransformPhoto();db.Put(current);}
     void Slideshow(){sliding=!sliding;slideStart=DateTime.UtcNow;MarkActive(slideshow,sliding);if(sliding&&IsFilm&&player?.State==4)TogglePlay();Note(sliding?"Slideshow on. Press S to stop.":"Slideshow stopped.");}
     void TogglePlay(){
-        if(gif!=null){gif.Toggle();GifControls();return;}
+        if(animation!=null){animation.Toggle();AnimationControls();return;}
         if(!IsFilm||player==null)return;if(ended||player.State==6){current!.Data.Resume=0;Restart();}else player.Pause();
     }
     void Restart(){if(current==null||player==null)return;ended=false;player.Start(current.FileName,Film.Handle,0,cfg.Volume,false);}
     void OnTick(){
         if(closing||current==null||grid||busy)return;
         if(sliding&&!IsFilm&&IsActive&&(DateTime.UtcNow-slideStart).TotalSeconds>=cfg.SlideSeconds){ChooseItem(index+1,true);return;}
-        if(gif!=null){GifControls();return;}
+        if(animation!=null){AnimationControls();return;}
         if(!IsFilm||player?.Active!=true)return;
         int state=player.State;
         if(state==7){player.Stop();Film.Visibility=Visibility.Collapsed;MediaError.Text="VLC could not decode this file.";return;}
@@ -197,12 +197,12 @@ public partial class Shell {
         if(current==null||grid)return;
         switch(e.Key){
             case Key.Right:ChooseItem(index+1);break;case Key.Left:ChooseItem(index-1);break;
-            case Key.Space:if(IsFilm||gif!=null)TogglePlay();else ChooseItem(index+1);break;
+            case Key.Space:if(IsFilm||animation!=null)TogglePlay();else ChooseItem(index+1);break;
             case Key.F:Favorite();break;case Key.S:Slideshow();break;case Key.R:Rotate();break;
             case Key.Enter:case Key.F11:if(!e.IsRepeat)Full();break;case Key.M:Manage([current]);break;
             case Key.C:if(current.Movie)Compress([current]);break;
-            case Key.L:if(IsFilm||gif!=null)ToggleLoop();break;
-            case Key.OemPeriod:if(gif!=null){gif.Step();GifControls();}else if(IsFilm)player?.Step();break;
+            case Key.L:if(IsFilm||animation!=null)ToggleLoop();break;
+            case Key.OemPeriod:if(animation!=null){animation.Step();AnimationControls();}else if(IsFilm)player?.Step();break;
             case Key.A:if(IsFilm&&player!=null){pointA=player.Time;pointB=-1;Note("Loop starts at "+Clock(pointA)+". Press B to set the end.");}break;
             case Key.B:if(IsFilm&&player!=null){if(pointB>=0){pointA=pointB=-1;Note("A–B loop off");}else if(pointA>=0&&player.Time>pointA){pointB=player.Time;Note("Looping "+Clock(pointA)+" – "+Clock(pointB)+". Press B to stop.");}}break;
             case Key.K:Bookmark();break;case Key.P:Capture();break;

@@ -95,7 +95,13 @@ public partial class Shell {
     async void Manage(List<Asset> list){
         if(busy||list.Count==0)return;
         if(list.Any(IsPending)){Alert("Finish the pending encodes or review them in the queue before moving these files.");return;}
-        string? dest=Pick("Choose a destination or create a new folder");if(dest==null)return;
+        string? picked=Pick("Choose a destination or create a new folder");if(picked==null)return;
+        var roots=cfg.Roots.ToArray();
+        string dest;
+        try{dest=await Task.Run(()=>LibraryFolders.InLibrary(FolderImport.Normalize(picked),roots));}
+        catch(Exception ex){if(!closing)Alert(ex.Message);return;}
+        if(closing||busy)return;
+        var included=cfg.Roots.FirstOrDefault(root=>Under(dest,root));
         var dlg=new Sheet(this,"Organize "+list.Count+" "+(list.Count==1?"file":"files"),590);
         dlg.Section("Destination",true);dlg.Text(dest);
         dlg.Section("Organization");
@@ -103,7 +109,8 @@ public partial class Shell {
         var byType=dlg.Check("Create subfolders by file type");
         var rename=dlg.Input("Optional new name or numbered prefix","",80);
         var show=dlg.Add(new TextBlock{TextWrapping=TextWrapping.Wrap,Margin=new(4,12,4,12)});
-        var track=dlg.Check("Include the destination in my library",true);
+        var track=dlg.Check(included==null?"Add this folder to my library":"Already in your library",true);
+        if(included!=null){track.IsEnabled=false;track.ToolTip=included;}
         dlg.Text("Tags follow your files. Existing names get a numbered suffix. Undo is available for the last move.");
         string Target(Asset file,int idx){
             string prefix=rename.Text.Trim(),name=prefix==""?file.Name:prefix+(list.Count==1?"":" "+(idx+1).ToString("D3"))+Path.GetExtension(file.Name);
@@ -117,33 +124,33 @@ public partial class Shell {
         dlg.OK("Confirm",()=>rename.Text.IndexOfAny(Path.GetInvalidFileNameChars())<0);
         if(dlg.ShowDialog()!=true)return;
         var targets=list.Select(Target).ToArray();
-        if(track.IsChecked==true&&!cfg.Roots.Any(r=>Under(dest,r))){
-            cfg.Roots.RemoveAll(r=>Under(r,dest));cfg.Roots.Add(dest);ChangedPath(dest,subtree:true);WatchFolders();
+        if(included==null&&track.IsChecked==true&&LibraryFolders.Add(cfg.Roots,dest)){
+            ChangedPath(dest,subtree:true);WatchFolders();
         }
         await TransferFiles(list,targets,op.SelectedIndex==1);
     }
-    async Task TransferFiles(List<Asset> list,string[] paths,bool copy,bool undo=false){
-        StopForChange();IsEnabled=false;
+    async Task TransferFiles(List<Asset> list,string[] paths,bool copy,bool undo=false,bool existingFolder=false){
+        StopForChange(!existingFolder||current==null||list.Any(a=>CI.Equals(a.FileName,current.FileName)));IsEnabled=false;
         var errors=new List<string>();int ok=0;
-        if(!copy&&!undo)cfg.Undo.Clear();
+        bool replaceUndo=!copy&&!undo;
+        var destinations=new HashSet<string>(CI);
         try{
             for(int i=0;i<list.Count;i++){
                 var a=list[i];string to=paths[i];
                 if(!copy&&CI.Equals(to,a.FileName))continue;
                 Note($"{(copy?"Copying":"Moving")} {i+1} / {list.Count}   ·   {a.Name}");
                 try{
-                    string dir=Path.GetDirectoryName(to)!;
-                    if(!undo)to=Fresh(dir,Path.GetFileName(to));
-                    await Task.Run(()=>{
-                        var source=new FileInfo(a.FileName);
-                        if(source.Length!=a.Bytes||source.LastWriteTimeUtc.Ticks!=a.Stamp)throw new IOException("Source changed since scan.");
-                        Directory.CreateDirectory(dir);
-                        if(copy)File.Copy(a.FileName,to,false);else File.Move(a.FileName,to,false);
-                    });
+                    var result=await Task.Run(()=>FileTransfer.Run(a,to,copy,undo,existingFolder));
+                    to=result.Path;
                     if(!copy){
                         if(undo)cfg.Undo.RemoveAll(x=>CI.Equals(x.To,a.FileName));
-                        else cfg.Undo.Add(new(a.FileName,to,a.Bytes,File.GetLastWriteTimeUtc(to).Ticks));
+                        else{
+                            if(replaceUndo){cfg.Undo.Clear();replaceUndo=false;}
+                            cfg.Undo.Add(new(a.FileName,to,a.Bytes,result.Stamp));
+                        }
                     }
+                    if(!undo&&!copy&&Path.GetDirectoryName(to) is string directory&&destinations.Add(directory))
+                        LibraryFolders.Remember(cfg,directory);
                     db.Relocate(a.FileName,to,a.Data,copy);ok++;
                     if(!copy)ChangedPath(a.FileName,true);
                     ChangedPath(to);
@@ -151,7 +158,8 @@ public partial class Shell {
             }
             db.Save();
         }finally{IsEnabled=true;await FinishChange();}
-        Note($"{ok} files {(copy?"copied":"moved")}"+(copy||undo?".":". Ctrl+Z to undo."));
+        string where=existingFolder?" to "+Path.GetDirectoryName(paths[0]):"";
+        Note($"{ok:N0} {(ok==1?"file":"files")} {(copy?"copied":"moved")}{where}"+(copy||undo||ok==0?".":". Ctrl+Z to undo."));
         if(errors.Count>0)Alert($"{errors.Count} operations could not finish.\n\n"+string.Join("\n",errors.Take(6)));
     }
     async void UndoMove(){

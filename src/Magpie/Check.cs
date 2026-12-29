@@ -11,6 +11,8 @@ public partial class Shell {
         }
         try{
             GifChecks.Verify(check);
+            WebpChecks.Verify(check);
+            await WebpChecks.VerifyFile(test,check);
             cfg.Watch=false;cfg.Autoplay=true;cfg.Volume=0;
             if(Environment.GetCommandLineArgs().Contains("--interface")){
                 await VerifyBrowser(test,check,Shot);log("PASSED");Close();return;
@@ -68,8 +70,16 @@ public partial class Shell {
             var rules=new ScanRules([],[],null,true,"All types",0,long.MaxValue,new(CI),false);
             var report=await DuplicateScanner.Scan(library,rules,"Test folder",null,life.Token);
             check(report.Groups.Count==1&&report.Extras==1&&report.Reviewable.Count==2,"exact duplicate group");
-            string moved=Path.Combine(folder,"Places","Sea","changed.png");
-            await TransferFiles([item],[moved],false);
+            string destination=Path.Combine(folder,"Places","Sea");
+            string moved=Path.Combine(destination,item.Name);
+            var move=new FolderMove(item,view,selected,false);
+            await MoveToFolder(move,destination);
+            check(cfg.Roots.SequenceEqual([folder])&&cfg.RecentFolders.First()==destination,"drop adds a recent shortcut only");
+            RecentMode.IsChecked=true;UpdateLayout();
+            var recentRow=Nav.Children.OfType<Button>().Single(b=>Equals(b.Tag,"dir:"+destination));
+            var point=recentRow.TranslatePoint(new Point(recentRow.ActualWidth/2,recentRow.ActualHeight/2),NavScroll);
+            check(FolderAt(point)==recentRow,"Recents rows accept folder drops");
+            FolderMode.IsChecked=true;
             check(File.Exists(moved)&&db.Metadata[moved].Favorite,"move with tags");
             await TransferFiles([library.First(x=>x.FileName==moved)],[item.FileName],false,true);
             check(File.Exists(item.FileName)&&db.Metadata[item.FileName].Tags.Count==2,"reverse move");

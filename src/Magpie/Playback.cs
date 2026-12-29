@@ -31,6 +31,18 @@ public sealed class ScreenHost:HwndHost {
     protected override HandleRef BuildWindowCore(HandleRef parent)=>new(this,CreateWindowEx(0,ClassName,"",Child|Visible|ClipChildren|ClipSiblings,0,0,8,8,parent.Handle,0,surface.Value,0));
     protected override void DestroyWindowCore(HandleRef child)=>DestroyWindow(child.Handle);
 }
+// .NET allows one native resolver per assembly. Only load codecs from trusted install paths.
+internal static class PlaybackLibraries {
+    [System.Runtime.CompilerServices.ModuleInitializer]
+    internal static void Register()=>NativeLibrary.SetDllImportResolver(typeof(PlaybackLibraries).Assembly,(name,assembly,_)=>{
+        if(name=="libvlc")return Player.Library;
+        if(name is not ("webp" or "webpdemux"))return 0;
+        var path=Path.Combine(AppContext.BaseDirectory,"webp",name+".dll");
+        if(!File.Exists(path))throw new FileNotFoundException("Extract the webp folder beside Magpie.exe to view WebP files.");
+        return NativeLibrary.Load(path,assembly,DllImportSearchPath.UseDllDirectoryForDependencies|DllImportSearchPath.System32);
+    });
+}
+
 public sealed class Player:IDisposable {
     const string Lib="libvlc";
     const CallingConvention C=CallingConvention.Cdecl;
@@ -57,19 +69,18 @@ public sealed class Player:IDisposable {
     [DllImport(Lib,CallingConvention=C)]static extern void libvlc_video_set_mouse_input(IntPtr p,uint val);
     [DllImport(Lib,CallingConvention=C)]static extern void libvlc_media_add_option(IntPtr m,[MarshalAs(UnmanagedType.LPUTF8Str)]string opt);
     IntPtr vlc,p;
-    static IntPtr dll;
+    internal static readonly IntPtr Library;
     static Player() {
         var dir=Path.Combine(AppContext.BaseDirectory,"libvlc");
         if(!File.Exists(Path.Combine(dir,"libvlc.dll")))
             dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"VideoLAN","VLC");
         var lib=Path.Combine(dir,"libvlc.dll");
         if(File.Exists(lib)) {
-            dll=NativeLibrary.Load(lib,typeof(Player).Assembly,DllImportSearchPath.UseDllDirectoryForDependencies|DllImportSearchPath.System32);
-            NativeLibrary.SetDllImportResolver(typeof(Player).Assembly,(name,asm,flag)=>name==Lib?dll:0);
+            Library=NativeLibrary.Load(lib,typeof(Player).Assembly,DllImportSearchPath.UseDllDirectoryForDependencies|DllImportSearchPath.System32);
         }
     }
     public Player() {
-        if(dll==0)throw new FileNotFoundException("Extract the entire Magpie ZIP, including libvlc, or install 64-bit VLC 3 in Program Files.");
+        if(Library==0)throw new FileNotFoundException("Extract the entire Magpie ZIP, including libvlc, or install 64-bit VLC 3 in Program Files.");
         string[] args=["--no-video-title-show","--no-osd","--quiet","--no-snapshot-preview","--no-metadata-network-access","--no-one-instance"];
         IntPtr[] argv=args.Select(Marshal.StringToCoTaskMemUTF8).ToArray();
         var handle=GCHandle.Alloc(argv,GCHandleType.Pinned);
@@ -140,6 +151,21 @@ public static class Pictures {
         img.Rotation=ori switch{3=>Rotation.Rotate180,6=>Rotation.Rotate90,8=>Rotation.Rotate270,_=>Rotation.Rotate0};
         img.EndInit();img.Freeze();return img;
     }
+    static BitmapSource WebpPreview(string path,int edge,CancellationToken token){
+        using var clip=WebpAnimation.Open(path,token,firstOnly:true);
+        var pixels=clip.Compose(0,token);
+        var image=BitmapSource.Create(clip.Width,clip.Height,96,96,clip.Format,null,pixels,clip.Width*4);
+        int longest=Math.Max(clip.Width,clip.Height);
+        if(edge>0&&edge<longest){
+            double ratio=(double)edge/longest;
+            var resized=new TransformedBitmap(image,new ScaleTransform(ratio,ratio));
+            // Detach the thumbnail from the full decoded canvas before caching it.
+            int width=resized.PixelWidth,height=resized.PixelHeight;
+            var small=new int[width*height];resized.CopyPixels(small,width*4,0);
+            image=BitmapSource.Create(width,height,96,96,resized.Format,null,small,width*4);
+        }
+        image.Freeze();return image;
+    }
     public static async Task<BitmapSource> Load(Asset a,bool small,CancellationToken token,int edge=GalleryLayout.StandardPreview) {
         string key=a.CacheKey;
         if(small&&edge!=GalleryLayout.StandardPreview)key+="-"+edge;
@@ -151,7 +177,8 @@ public static class Pictures {
                 BitmapSource? img=null;
                 if(small&&File.Exists(target))try {img=Read(target);}catch{}
                 if(img==null){
-                    if(!a.Movie)try{img=Read(a.FileName,small?edge:0);}catch{}
+                    if(a.Ext=="webp")img=WebpPreview(a.FileName,small?edge:0,token);
+                    else if(!a.Movie)try{img=Read(a.FileName,small?edge:0);}catch{}
                     if(img==null){
                         string temp=Path.Combine(Cache,Guid.NewGuid().ToString("N")+".png");
                         try{

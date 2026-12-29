@@ -24,6 +24,7 @@ Check(ProfileFolder(profiles)==oldProfile,"existing catalog stays in place on up
 Check(IsInternalFile(".magpie-new.mp4")&&IsInternalFile(".shelf-old.mp4")&&!IsInternalFile("photo.jpg"),"both generations of temporary files stay out of the index");
 var token=CancellationToken.None;
 TagChecks.Run(Check);
+FolderMoveChecks.Run(scratch,Check);
 await EncodeChecks.Run(scratch,Check,args);
 {
     var order=new BrowseOrder();
@@ -171,27 +172,33 @@ var onlyExtras=new CopySelection(refs).Sets;
 CopySelection.Apply(onlyExtras,CopyRule.Extras);
 Check(onlyExtras.Sum(x=>x.Count)==2,"only outside copies marked in reference mode");
 {
-    // A 100-byte file has the most reclaimable space, but two other files tie for largest.
     CopyList Copies(string name,long bytes,int count)=>new(new MatchSet(Enumerable.Range(1,count)
         .Select(i=>new Asset{FileName=Path.Combine(root,$"{name}-{i}.jpg"),Bytes=bytes,Stamp=i}).ToList(),0));
-    var bigA=Copies("bigA",121,3);var bigB=Copies("bigB",121,2);
-    var mid=Copies("mid",100,6);var smallA=Copies("smallA",25,2);var smallB=Copies("smallB",25,4);
-    List<CopyList> visible=[mid,smallB,bigA,smallA,bigB];
-    CopySelection.Apply(visible,CopyRule.AllLargest,1);
-    Check(bigA.Count==2&&bigB.Count==1&&visible.Sum(g=>g.Count)==3,"all largest includes every tie by file size, ignoring the count box");
-    Check(visible.All(g=>!g.Rows.Last().Marked),"all largest keeps the newest copy in each set");
-    CopySelection.Apply(visible,CopyRule.AllSmallest,1);
-    Check(smallA.Count==1&&smallB.Count==3&&visible.Sum(g=>g.Count)==4,"all smallest replaces visible checks and includes every tie");
-    CopySelection.Apply([bigA,mid],CopyRule.AllSmallest);
-    Check(bigA.Count==0&&mid.Count==5&&smallB.Count==3,"size rules use filtered results and leave hidden checks alone");
-    CopySelection.Apply([smallA,smallB],CopyRule.Clear);
-    CopySelection.Apply([smallA,smallB],CopyRule.AllLargest);
-    Check(smallA.Count==1&&smallB.Count==3,"same size results select all extras and retain one per file");
-    CopySelection.Apply([],CopyRule.AllSmallest);
-    CopySelection.Apply([],CopyRule.AllLargest);
-    CopySelection.Apply(onlyExtras,CopyRule.AllLargest);
-    Check(onlyExtras.Single(g=>g.Match.Each==121).Count==1&&onlyExtras.Sum(g=>g.Count)==1,
-        "all largest keeps both protected reference copies and checks the outside copy");
+    foreach(var rule in new[]{CopyRule.AllLargest,CopyRule.AllSmallest}){
+        var pairs=new List<CopyList>{Copies("mid",100,2),Copies("large",121,2),Copies("small",25,2)};
+        CopySelection.Apply(pairs,rule,1);
+        Check(pairs.All(p=>p.Count==1&&p.Rows[0].Marked&&!p.Rows[1].Marked),
+            rule+" checks one extra in every differently sized pair, ignoring Copies");
+
+        var results=new CopySelection(report);
+        CopySelection.Apply(results.Find("",2),rule);
+        Check(results.Sets.Sum(g=>g.Count)==report.Extras&&results.Sets.All(g=>g.Unchecked==1&&
+            !g.Rows.MaxBy(r=>r.File!.Stamp)!.Marked),rule+" keeps the newest file in both the scanned pair and triple");
+
+        CopySelection.Apply(results.Sets,CopyRule.Clear);
+        var hidden=results.Sets.Single(g=>g.Match.Each==121);
+        hidden.Toggle(hidden.Rows[^1]);
+        CopySelection.Apply(results.Find("tiny",0),rule);
+        Check(hidden.Count==1&&hidden.Rows[^1].Marked&&results.Sets.Single(g=>g.Match.Each==25).Count==1,
+            rule+" only replaces visible checks");
+        CopySelection.Apply(results.Find("no-such-file",0),rule);
+        Check(hidden.Count==1&&results.Sets.Sum(g=>g.Count)==2,rule+" leaves checks alone with no matches");
+
+        var protectedSets=new CopySelection(refs).Sets;
+        CopySelection.Apply(protectedSets,rule);
+        Check(protectedSets.Count==2&&protectedSets.All(g=>g.Rows.All(r=>r.Marked!=r.Reference)),
+            rule+" selects all outside copies across pairs and protects every reference");
+    }
 }
 var favorite=large.Rows[0];favorite.File!.Data.Favorite=true;
 large.Apply(CopyRule.KeepFavorites);

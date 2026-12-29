@@ -58,6 +58,11 @@ foreach($id in $packages.Keys){
         }finally{$zip.Dispose()}
     }
 }
+$props=([xml](Get-Content -Raw -LiteralPath $project)).Project.PropertyGroup
+$webp=$props.WebpPackage
+$webpVersion=$props.WebpVersion
+$webpFile="$webp.$webpVersion.nupkg"
+Get-PinnedFile "https://api.nuget.org/v3-flatcontainer/$webp/$webpVersion/$webpFile" "$feed/$webpFile" '4FB8FF5F5ABA32DE9D6C72E615E90841D44605C02D63BEC36A03810E70C56AC1'
 dotnet publish $project -c Release -r win-x64 --self-contained true -o $bundle -p:DebugType=None -p:DebugSymbols=false `
     "-p:RuntimeFrameworkVersion=$runtime" "-p:RestoreSources=$feed" "-p:RestorePackagesPath=$CacheRoot/nuget" -p:UseSharedCompilation=false
 if($LASTEXITCODE){throw 'Magpie publish failed'}
@@ -99,6 +104,8 @@ try{
     Copy-ArchiveFile $zip $ffLicense "$licenses/FFmpeg-GPL-3.0.txt"
 }finally{$zip.Dispose()}
 $expected=@{
+    'webp/webp.dll'='188ACFF0CE3DF371CC665ACEB5DB12A76AB26C5BAD717977A96E38C9BFEAC141'
+    'webp/webpdemux.dll'='F83719BBADE12A1FC80118085B695A5DC75F2E27EB8497EAE868929DCD18DC0C'
     'ffmpeg/ffmpeg.exe'='639A0E6ACD74CB423631AE2ACFC7E6BB16AE9FDF817689DC0B6C01782C327F36'
     'ffmpeg/ffprobe.exe'='917F38DC9A94B53387D63E220C17365462026FB9C6691A70617803FEBC518527'
     'licenses/FFmpeg-GPL-3.0.txt'='8CEB4B9EE5ADEDDE47B31E975C1D90C73AD27B6B165A1DCD80C7C545EB65B903'

@@ -191,17 +191,18 @@ public partial class Shell{
                     reviewWindow.Smallest.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     check(reviewWindow.Rows.Items.OfType<CopyRow>().Count(row=>row.Marked)==2,"inline size selection count");
                     reviewWindow.SizeCount.Text="";
-                    void CheckAllSizes(string title,long size){
+                    void CheckAllSizes(string title){
+                        reviewWindow.Clear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                         reviewWindow.Rules.SelectedItem=reviewWindow.Rules.Items.OfType<ComboBoxItem>().Single(i=>Equals(i.Content,title));
                         // Allow the menu's deferred selection handler to run before inspecting the checks.
                         Dispatcher.Invoke(()=>{},DispatcherPriority.ContextIdle);
                         var markedRows=reviewWindow.Rows.Items.OfType<CopyRow>().Where(row=>row.Marked).ToList();
-                        check(markedRows.Count==found.Groups.Where(g=>g.Each==size).Sum(g=>g.Extra)&&
-                            markedRows.All(r=>r.File!.Bytes==size)&&reviewWindow.Rows.SelectedItem==markedRows[0]&&
-                            reviewWindow.Rules.SelectedIndex==0,title+" ignores Copies and highlights the first selected row");
+                        check(markedRows.Count==found.Extras&&markedRows.Select(r=>r.Set).Distinct().Count()==found.Groups.Count&&
+                            markedRows.All(r=>r.Set.Unchecked==1)&&reviewWindow.Rows.SelectedItem==markedRows[0]&&
+                            reviewWindow.Rules.SelectedIndex==0,title+" checks extras in every set and highlights the first selection");
                     }
-                    CheckAllSizes("Select all largest",found.Groups.Max(g=>g.Each));
-                    CheckAllSizes("Select all smallest",found.Groups.Min(g=>g.Each));
+                    CheckAllSizes("Select all largest");
+                    CheckAllSizes("Select all smallest");
                     reviewWindow.Clear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     reviewWindow.Rows.SelectedIndex=1;
                     reviewWindow.OpenGrid.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

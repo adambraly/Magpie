@@ -1,6 +1,6 @@
-# Magpie 1.9.1
+# Magpie 1.9.4
 
-Download the Windows x64 ZIP and extract the entire folder before opening **Magpie.exe**. Keep the **ffmpeg** and **libvlc** folders alongside it. If an older version is open, let its encoding queue finish before closing it. Magpie reuses the existing catalog, tags, saved folders, recovery records and settings. A custom display name stays in place. To restore the default, clear **Settings → Appearance → App name** and save.
+Download the Windows x64 ZIP and extract the entire folder before opening **Magpie.exe**. Keep the **ffmpeg**, **libvlc** and **webp** folders alongside it. If an older version is open, let its encoding queue finish before closing it. Magpie reuses the existing catalog, tags, saved folders, recovery records and settings. A custom display name stays in place. To restore the default, clear **Settings → Appearance → App name** and save.
 
 For a new library, choose **Add a folder** or drag one onto the window. Magpie includes subfolders and reads files in place.
 
@@ -35,6 +35,7 @@ The first scan reads folder listings, file sizes and last-modified dates. The ap
 The library shortcuts stay at the top of the sidebar as you scroll through folders, smart folders and tags. Use **+ Add** beside **Folders** to add a folder, or the clipboard button to paste a folder path. **Review copies** and **Recently deleted** also stay at the top when available.
 
 - Drag the divider on the right edge of the sidebar to change its width. The width is saved. Double-click the divider to reset it. Hover over a folder to see its full path.
+- **Folders** shows the folders you added in the order you added them. Expand a folder to see its indexed subfolders alphabetically. **Recents** lists the last 12 library folders you opened or moved files into. Right-click a shortcut to remove it or choose **Clear recents**. These shortcuts leave your library and files unchanged.
 - Expand a folder using its arrow. Turn **Include subfolders** off to see only files in that folder. Right-click a library root to remove it from the library without deleting its files.
 - **Viewer** and **Gallery** at the top show which view is active. Click any thumbnail to open it in Viewer. Press **Esc** to see that file highlighted in Gallery. In fullscreen, press **Esc** once to exit fullscreen and again for Gallery.
 - **Gallery** fits complete rows to your window. Thumbnails keep the whole picture in view. Hold **Shift** and scroll up over the grid for larger thumbnails or down for more files per page. **Ctrl** works too. You can zoom from eight thumbnails across at the old limit to four or even three in the same window. Larger previews load as needed and may take a moment the first time on a network share. Use **−** and **+** at the bottom right or drag the slider between them. Double-click the slider to reset. Scroll without a modifier to change pages. The media type filter and **Sort by** apply across all pages. Choosing a different sort order opens the first result in Viewer or the first page in Gallery. **Select** sits in the filter row beside Save view.
@@ -42,7 +43,7 @@ The library shortcuts stay at the top of the sidebar as you scroll through folde
 - Click the page number or press **Ctrl+G**, type a page and press **Enter**. Use **Page Up** and **Page Down** between pages. The outer buttons take you to the first and last pages.
 - Hover over a video to sample several frames. Use **Autoplay videos** beside the filters to start videos when you open them. It shares the preference in Settings → Playback. Changing it leaves the current video alone.
 - Scroll the mouse wheel to zoom photos, drag to pan, and choose **Fit** to reset. Rotation is a viewing preference saved in your catalog.
-- Animated GIFs start playing on a loop. Press **Space** to pause or resume, **.** to advance one frame, or **L** to toggle looping. Use the timeline or speed list to inspect motion. Zoom and pan as you would for a photo.
+- Still WebP files open as photos. Animated WebP files and GIFs start playing on a loop. Press **Space** to pause or resume, **.** to advance one frame, or **L** to toggle looping. Use the timeline or speed list to inspect motion. Zoom and pan as you would for a photo.
 - The three dots by the filename open bookmarks, clip export, frame capture and the file location. The player remembers your position in longer videos.
 - **Library tools** shows storage by format and finds large videos.
 
@@ -64,7 +65,7 @@ Click a row for a preview. Click **Compare** or double-click a row to inspect tw
 
 Identical copies always have the same size. For example, if a 4 GB video has three copies and a 10 MB photo has two, **Select largest** with **Copies** set to 2 checks two video copies. **Select smallest** with **Copies** set to 1 checks one photo. Size selection keeps the newest copy of each file, or the protected copies in a reference folder.
 
-Under **More selection rules**, **Select all largest** and **Select all smallest** check every extra copy tied for the largest or smallest file size shown. These rules ignore **Copies**. In the example above, **Select all largest** checks both extra video copies. If another video is exactly the same size, its extras are checked too. If all the files shown have the same size, either rule checks all extras.
+Under **More selection rules**, **Select all largest** and **Select all smallest** work on each visible set separately and ignore **Copies**. Exact copies tie in size, so either rule checks all extras in every set. In the example above, both rules check two video copies and one photo copy. Magpie keeps the newest copy of each file or all protected reference copies. Checks hidden by filters stay unchanged.
 
 Hover over a rule to see what it does.
 
@@ -95,6 +96,10 @@ Choose **Tagged** in the sidebar for all files with at least one tag. Check seve
 | `sunset #travel .webm >50 -#reviewed` | WebM files over 50 MB matching sunset, with a travel tag and no tag containing reviewed |
 
 The **#** is part of the search syntax. Leave it off when creating tags. Put ordinary words before a tag filter, or use a quoted tag before ordinary words. Use `is:favorite` to include favorites. **Save view** keeps the selected tags, query, media type and sort order together as a smart folder. Right-click a saved view to remove it.
+
+Drag a thumbnail from the Gallery or the strip below the Viewer onto a folder under **Folders** or **Recents**. Releasing over a highlighted folder moves the file immediately. Hold over a folder to expand it, hover over either tab to switch lists, or move near the top or bottom of the list to scroll. Press **Esc** to cancel a drag. Dragging a selected thumbnail moves the selection, including other pages. Dragging an unselected thumbnail moves only that file. Files already in the target folder stay put.
+
+A drop uses the existing folder tree. In **Move / copy**, destinations under a library folder show **Already in your library**. For an outside destination, **Add this folder to my library** controls whether it becomes a top-level folder. Magpie recognizes matching mapped drives and network paths when Windows can resolve the mapping.
 
 Choose **Select** to work in batches. **Select all** includes every match across pages. **Move / copy** lets you choose or create a destination, separate file types into folders, and optionally rename the group. Review the preview before confirming. Name collisions receive a numbered suffix.
 
@@ -192,7 +197,7 @@ Encoding can lose detail or change color, audio and metadata. Check playback and
 
 ## Local storage and requirements
 
-The Windows x64 release contains the .NET 10 Desktop runtime, libVLC, FFmpeg and FFprobe. No separate runtime, VLC or FFmpeg installation is required. Leave the FFmpeg bin folder blank in **Settings → Encoding** to use the bundled tools. A valid custom path takes precedence. Hardware acceleration depends on your GPU and driver. Actual format support depends on the installed decoders. Animated WebP and uncommon camera formats may show a still image or fail to open.
+The Windows x64 release contains the .NET 10 Desktop runtime, libVLC, libwebp, FFmpeg and FFprobe. No separate runtime, VLC or FFmpeg installation is required. Leave the FFmpeg bin folder blank in **Settings → Encoding** to use the bundled tools. A valid custom path takes precedence. Hardware acceleration depends on your GPU and driver. WebP playback uses the bundled decoder. The viewer accepts WebP files up to 512 MiB, with a 40-megapixel canvas limit for animations and 180 megapixels for stills. Uncommon camera formats may need an installed decoder.
 
 To find the active profile, use **Library tools → Open local data folder**. Upgrades keep earlier profile directories and recovery files in place. On a new installation, metadata is kept in `%LOCALAPPDATA%\Magpie\catalog.sqlite`. Close the app before copying or restoring this file. **Library tools → Export tags and bookmarks** writes a readable JSON copy of saved file metadata. Keep the SQLite file for a full backup, including settings and saved searches. Thumbnails live in the adjacent `Previews` folder and can be regenerated. Removing a library folder leaves its tags and cached previews in local storage.
 

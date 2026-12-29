@@ -1,10 +1,14 @@
-# Third-party software in Magpie 1.9.1 for Windows x64
+# Third-party software in Magpie 1.9.4 for Windows x64
 
-The [MIT license](LICENSE) applies to Magpie. The following components retain their own copyrights and licenses. The ZIP includes license texts in the `licenses` directory. These dependencies are unchanged. Download their matching source archives from the [v1.7.0 release](https://github.com/adambraly/Magpie/releases/tag/v1.7.0).
+The [MIT license](LICENSE) applies to Magpie. The following components retain their own copyrights and licenses. The ZIP includes license texts in the `licenses` directory. For the unchanged FFmpeg and VLC components, download the matching source archives from the [v1.7.0 release](https://github.com/adambraly/Magpie/releases/tag/v1.7.0).
 
 ## Microsoft .NET Desktop Runtime 10.0.16
 
 The Windows executable includes Microsoft's .NET runtime, desktop components and application host. See the Microsoft license and third-party notices in `licenses`. Source repositories include [.NET runtime](https://github.com/dotnet/runtime/tree/v10.0.16), [WPF](https://github.com/dotnet/wpf/tree/v10.0.16) and [Windows Forms](https://github.com/dotnet/winforms/tree/v10.0.16).
+
+## WebP
+
+Magpie loads the Windows x64 `webp.dll` and `webpdemux.dll` from [PhotoSauce.NativeCodecs.Libwebp 1.6.0-preview1](https://www.nuget.org/packages/PhotoSauce.NativeCodecs.Libwebp/1.6.0-preview1). The ZIP includes the libwebp BSD license, patent grant and author list in `licenses/libwebp-*.txt`, along with the PhotoSauce license and notices. Sources are available from [libwebp 1.6.0](https://github.com/webmproject/libwebp/tree/v1.6.0) and [PhotoSauce](https://github.com/saucecontrol/PhotoSauce/tree/3f419c14390c3c2e7cd29a271450ed1ce2daafac).
 
 ## VideoLAN libVLC 3.0.24
 

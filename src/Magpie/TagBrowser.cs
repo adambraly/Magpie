@@ -14,7 +14,7 @@ public partial class Shell {
         };
         TagFind.TextChanged+=(_,_)=>RefreshTags();
         ClearTagFind.Click+=(_,_)=>{TagFind.Clear();TagFind.Focus();};
-        ShowFolders.Click+=(_,_)=>Browse("all",true);
+        ShowFolders.Click+=(_,_)=>{FolderMode.IsChecked=true;Browse("all",true);};
         ClearTags.Click+=(_,_)=>{
             requiredTags.Clear();
             RefreshTags();Filter(fromTop:true);
@@ -27,7 +27,7 @@ public partial class Shell {
         };
     }
     void ShowTagPanel(){
-        bool show=scope=="tagged";
+        bool show=scope=="tagged"&&draggingMedia==null;
         FolderHeader.Visibility=NavScroll.Visibility=Vis(!show);
         TagPanel.Visibility=Vis(show);
         if(show)RefreshTags();

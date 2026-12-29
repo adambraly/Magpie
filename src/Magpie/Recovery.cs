@@ -18,8 +18,9 @@ public partial class Shell {
         cfg.Pending.Remove(job.Review);job.Review=null;job.Status="Kept both files";db.Save();UpdateQueueLabel();
     }
     bool LockedFile(string path)=>jobs.Any(j=>!j.Done&&CI.Equals(j.Source.FileName,path));
-    void StopForChange(){
-        busy=true;scan.Cancel();scan=new();fullReading=false;refresh.Stop();sliding=false;StopMedia();current=null;
+    void StopForChange(bool stopPlayback=true){
+        busy=true;scan.Cancel();scan=new();fullReading=false;refresh.Stop();sliding=false;
+        if(stopPlayback){StopMedia();current=null;}
     }
     async Task FinishChange(string? focus=null){
         busy=false;selected.Clear();refresh.Stop();multi=false;

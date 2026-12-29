@@ -12,7 +12,7 @@ In `src/Magpie`, run the following command.
 dotnet publish Magpie.csproj -c Release --self-contained false -o publish
 ```
 
-Run `publish\Magpie.exe`. This smaller build uses the installed desktop runtime and Windows SQLite. It loads libVLC from an adjacent `libvlc` folder or the standard VLC 3 x64 installation. A custom FFmpeg folder in Settings takes precedence over the adjacent `ffmpeg` folder, the executable directory and PATH.
+Run `publish\Magpie.exe`. This smaller build uses the installed desktop runtime and Windows SQLite. Restore downloads the pinned PhotoSauce package. The build copies only the two native WebP libraries to the adjacent `webp` folder and their notices to `licenses`. It loads libVLC from an adjacent `libvlc` folder or the standard VLC 3 x64 installation. A custom FFmpeg folder in Settings takes precedence over the adjacent `ffmpeg` folder, the executable directory and PATH.
 
 The source includes the Windows icon. After editing the MagpieMark drawing in App.xaml, run `pwsh -STA -File ./RenderIcon.ps1` to rebuild it before publishing. Existing installations retain their profile folder, shared lock and original recovery paths for compatibility.
 
@@ -23,10 +23,10 @@ The source includes the Windows icon. After editing the MagpieMark drawing in Ap
 - `BrowseOrder.cs` keeps filtered results in order and locates the nearest surviving file after deletion. `Browser.cs` manages navigation, keyboard and mouse input, the viewer strip and sidebar sizing. `GalleryLayout.cs` calculates page capacity and thumbnail rows.
 - `DuplicateTools.cs` and `DuplicateScanner.cs` handle exact matching. `DuplicateReview.xaml`, `CopySelection.cs` and `RemovalSet.cs` provide review, selection and survivor checks. `ReviewPreview.cs` handles preview cancellation and restores review controls when removal finishes or fails.
 - `IndexChanges.cs` coalesces file notifications and schedules refreshes. `IndexModel.cs` loads the local index and applies path changes.
-- `FolderImport.cs` handles Explorer drops, filesystem shortcuts, pasted paths and asynchronous folder checks.
+- `FolderImport.cs` handles Explorer drops, filesystem shortcuts, pasted paths and asynchronous folder checks. `MediaDrag.cs` handles drags within Magpie. `FolderMove.cs` matches drive aliases, manages recent folders, collects selected files and performs transfers.
 - `Library.cs` scans files and handles the SQLite catalog.
 - `Playback.cs`, `Viewer.cs` and `Previews.cs` implement VLC playback, image decoding, controls and comparisons.
-- `GifAnimation.cs` handles frame timing, compositing and disposal. `GifViewer.cs` updates the viewer from a cancellable decoder worker. `GifChecks.cs` supplies a four-frame test with unequal delays and partial frames.
+- `GifAnimation.cs` handles GIF compositing and the shared animation clock. `WebpAnimation.cs` uses the x64 libwebp decoder and demuxer. `GifViewer.cs` plays both formats on a cancellable worker. `GifChecks.cs` and `WebpChecks.cs` test partial frames, transparency, timing and seeking.
 - `PreferencesPanel.xaml` and its code-behind provide five settings pages and validate the full set of staged preferences before committing. Quick tag slots correspond to the number keys, including any gaps.
 - `Organize.cs` hosts Settings and handles library tools, keyboard shortcuts, metadata edits and filesystem operations.
 - `Engine.cs` handles FFmpeg and FFprobe. `Acceleration.cs` probes available encoders, chooses decode paths and parses progress. `EncodeOptions.xaml` and its code-behind handle encoder settings. `Queue.cs` and `EncodingPool.cs` manage scheduling, cancellation and the live queue.

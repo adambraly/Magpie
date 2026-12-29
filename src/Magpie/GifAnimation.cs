@@ -2,7 +2,7 @@ namespace Magpie;
 
 // Decode frame patches on one worker. WIC supplies uncomposited GIF frames, offsets
 // and disposal instructions. Cache small patches, not a full canvas per frame.
-internal sealed class GifAnimation {
+internal sealed class GifAnimation:ImageAnimation {
     sealed record Patch(BitmapFrame Source,int X,int Y,int Disposal,int End,int Background){
         internal int[]? Saved;
     }
@@ -12,11 +12,10 @@ internal sealed class GifAnimation {
     int[] scratch=[];
     int current=-1;
     long cached;
-    internal int Width {get;}
-    internal int Height {get;}
-    internal int Count=>frames.Length;
-    internal int Duration=>frames[^1].End;
-    internal int End(int index)=>frames[index].End;
+    internal override int Width {get;}
+    internal override int Height {get;}
+    internal override int Count=>frames.Length;
+    internal override int End(int index)=>frames[index].End;
     static int Query(BitmapMetadata? metadata,string name,int fallback=0){
         try{return metadata?.GetQuery(name) is object value?Convert.ToInt32(value):fallback;}
         catch(Exception ex)when(ex is NotSupportedException or ArgumentException or COMException){return fallback;}
@@ -47,11 +46,6 @@ internal sealed class GifAnimation {
         }
         canvas=new int[checked(Width*Height)];
     }
-    internal int FrameAt(double ms){
-        int low=0,high=Count-1;
-        while(low<high){int mid=(low+high)/2;if(ms<frames[mid].End)high=mid;else low=mid+1;}
-        return low;
-    }
     int[] Pixels(Patch frame){
         if(frame.Saved!=null)return frame.Saved;
         var b=frame.Source;int n=b.PixelWidth*b.PixelHeight;
@@ -63,7 +57,7 @@ internal sealed class GifAnimation {
         if(keep){cached+=n*4L;frame.Saved=pixels;}
         return pixels;
     }
-    internal int[] Compose(int index,CancellationToken ct){
+    internal override int[] Compose(int index,CancellationToken ct){
         if(index<current)current=-1;
         while(current<index){
             ct.ThrowIfCancellationRequested();
@@ -93,8 +87,24 @@ internal sealed class GifAnimation {
     }
 }
 
+internal abstract class ImageAnimation:IDisposable {
+    internal abstract int Width {get;}
+    internal abstract int Height {get;}
+    internal abstract int Count {get;}
+    internal abstract int End(int index);
+    internal abstract int[] Compose(int index,CancellationToken ct);
+    internal virtual PixelFormat Format=>PixelFormats.Pbgra32;
+    internal int Duration=>End(Count-1);
+    internal int FrameAt(double ms){
+        int low=0,high=Count-1;
+        while(low<high){int mid=(low+high)/2;if(ms<End(mid))high=mid;else low=mid+1;}
+        return low;
+    }
+    public virtual void Dispose(){}
+}
+
 // UI-owned playback clock. The worker wakes on the next frame boundary or a user command.
-internal sealed class GifClock(GifAnimation clip,Action wake){
+internal sealed class AnimationClock(ImageAnimation clip,Action wake){
     readonly Stopwatch watch=new();
     double origin,rate=1;
     bool repeat=true;

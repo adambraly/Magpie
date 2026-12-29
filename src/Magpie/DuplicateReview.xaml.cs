@@ -13,8 +13,8 @@ internal partial class DuplicateReview:Window {
     const string Instructions="Click a row to preview it. Check files for deletion. One copy of each file always stays.";
     static readonly (string Title,CopyRule Rule,string Help)[] rules=[
         ("Select all outside the reference folder",CopyRule.Extras,"Select all copies outside the reference folder. Files in it are protected."),
-        ("Select all largest",CopyRule.AllLargest,"Check every extra copy tied for the largest file size shown, regardless of the Copies field."),
-        ("Select all smallest",CopyRule.AllSmallest,"Check every extra copy tied for the smallest file size shown, regardless of the Copies field."),
+        ("Select all largest",CopyRule.AllLargest,"Select the largest copies in each visible set. Exact copies tie, so this checks all extras and keeps the newest copy or protected references."),
+        ("Select all smallest",CopyRule.AllSmallest,"Select the smallest copies in each visible set. Exact copies tie, so this checks all extras and keeps the newest copy or protected references."),
         ("Select all but the newest",CopyRule.KeepNewest,"Keep the most recently modified copy of each file and select the rest."),
         ("Select all but the oldest",CopyRule.KeepOldest,"Keep the earliest modified copy of each file and select the rest."),
         ("Select only the newest",CopyRule.Newest,"Select the most recently modified eligible copy of each file for deletion."),
@@ -84,7 +84,7 @@ internal partial class DuplicateReview:Window {
         OpenGrid.Click+=(_,_)=>{if(Highlight is CopyRow row){Close();app.OpenDuplicateGrid(row.Set.Match);}};
         Details.Click+=(_,_)=>MessageBox.Show(this,report.Description+
             $"\n{report.InScope:N0} files in scope\n{report.Sampled:N0} sampled\n{report.Hashed:N0} fully compared by SHA-256\n{report.Skipped:N0} skipped\n\n"+
-            "Dates come from Last modified. Matching dates are resolved by alphabetical path. Copies of one file have the same size. Smallest and largest select extra copies across different files."+
+            "Dates come from Last modified. Matching dates are resolved by alphabetical path. Exact copies have the same size. The two Select all size rules check extras in every visible set. The size buttons use the Copies field across all visible results."+
             (report.Errors.Count>0?"\n\n"+string.Join("\n",report.Errors.Take(10)):""),"Scan details");
         Delete.Click+=async(_,_)=>await DeleteChecked();
         NewScan.Click+=(_,_)=>{Close();app.ScanAgain();};
@@ -158,22 +158,20 @@ internal partial class DuplicateReview:Window {
                 if(!pattern.Contains('*')&&!pattern.Contains('?'))pattern="*"+pattern+"*";
             }
             bool byCount=rule is CopyRule.Smallest or CopyRule.Largest;
-            bool allTies=rule is CopyRule.AllLargest or CopyRule.AllSmallest;
+            bool perSet=rule is CopyRule.AllLargest or CopyRule.AllSmallest;
             if(byCount&&(!int.TryParse(SizeCount.Text.Trim(),NumberStyles.None,CultureInfo.InvariantCulture,out limit)||limit<1)){
                 Hint.Text="Enter a whole number of copies, starting at 1.";Hint.ToolTip=Hint.Text;
                 SizeCount.Focus();SizeCount.SelectAll();return;
             }
             CopySelection.Apply(shown,rule,limit,pattern);
-            bool sameSize=allTies&&shown.All(s=>s.Match.Each==shown[0].Match.Each);
             if(CheckedOnly.IsChecked==true)Rebuild();
-            if(byCount||allTies){
+            if(byCount||perSet){
                 var first=shown.SelectMany(s=>s.Rows).FirstOrDefault(r=>r.Marked);
                 if(first==null){UpdateCounts();return;}
                 Rows.SelectedItem=first;Rows.ScrollIntoView(first);
-                string order=rule is CopyRule.Largest or CopyRule.AllLargest?"largest":"smallest";
+                string order=rule==CopyRule.Largest?"largest":"smallest";
                 string kept=report.HasReference?"Reference copies stay.":"The newest copy of each file stays.";
-                string action=sameSize?$"All files are {first.SizeLabel}. Selected all extra copies.":
-                    allTies?$"Selected all extra copies at the {order} size ({first.SizeLabel}).":
+                string action=perSet?$"Selected all extras in {shown.Count:N0} {Plural(shown.Count,"set","sets")}. Exact copies are the same size.":
                     $"Selected the {order} available copies across visible results.";
                 UpdateCounts($"{action} {kept}");
             }else UpdateCounts(rules.First(x=>x.Rule==rule).Help);

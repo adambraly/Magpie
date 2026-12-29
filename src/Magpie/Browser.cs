@@ -146,6 +146,15 @@ public partial class Shell {
         InitGallery();
         Wire(AddFolderButton,"\uE710","Add folder  ·  Ctrl+O",AddFolder);
         AddFolderButton.Content=Caption("\uE710","Add");
+        double treeOffset=0;
+        void ChangeFolderList(object sender,RoutedEventArgs e){
+            bool recent=RecentMode.IsChecked==true;
+            if(recent)treeOffset=NavScroll.VerticalOffset;
+            DrawFolders();
+            NavScroll.ScrollToVerticalOffset(recent?0:treeOffset);
+        }
+        FolderMode.Checked+=ChangeFolderList;
+        RecentMode.Checked+=ChangeFolderList;
         Wire(PasteFolderButton,"\uE77F","Paste folder path",PastePath);
         RootPanel.SizeChanged+=(_,e)=>{if(e.WidthChanged)ApplySidebar();};
         RailGrip.DragCompleted+=(_,_)=>KeepWidth();
@@ -163,6 +172,10 @@ public partial class Shell {
                 }
             }
             if(!e.WidthChanged||fullscreen)return;
+            bool narrow=e.NewSize.Width<244;
+            AddFolderButton.Content=narrow?Symbol("\uE710"):Caption("\uE710","Add");
+            PasteFolderButton.Width=narrow?26:30;
+            FolderMode.Padding=RecentMode.Padding=new Thickness(narrow?4:6,5,narrow?4:6,5);
             foreach(var b in Nav.Children.OfType<Button>()){
                 if(b.Content is DockPanel {Tag:int depth})b.Padding=new(3+Math.Min(depth*16,Math.Max(48,e.NewSize.Width-157)),4,8,4);
             }

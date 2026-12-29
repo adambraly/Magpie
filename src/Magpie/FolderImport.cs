@@ -113,10 +113,12 @@ internal static class FolderImport {
 
 public partial class Shell {
     void DragHover(object sender,DragEventArgs e){
+        if(HandleMediaDrag(e,false))return;
         e.Effects=busy?DragDropEffects.None:FolderImport.Effect(e.Data,e.AllowedEffects);
         e.Handled=true;
     }
     async void ReceiveDrop(object sender,DragEventArgs e){
+        if(HandleMediaDrag(e,true))return;
         DragHover(sender,e);
         if(e.Effects==DragDropEffects.None)return;
         try{
@@ -149,7 +151,11 @@ public partial class Shell {
             Note(message);
             if(Welcome.IsVisible){WelcomeTitle.Text="Checking folder…";WelcomeText.Text=raw;}
             try{
-                var hit=await Task.Run(()=>FolderImport.Resolve(raw),life.Token).WaitAsync(TimeSpan.FromSeconds(20),life.Token);
+                string[] roots=[..cfg.Roots,..folders];
+                var hit=await Task.Run(()=>{
+                    var item=FolderImport.Resolve(raw);
+                    return (Path:LibraryFolders.InLibrary(item.Path,roots),item.IsFile);
+                },life.Token).WaitAsync(TimeSpan.FromSeconds(20),life.Token);
                 if(hit.IsFile)mediaPath??=hit.Path;else folders.Add(hit.Path);
             }
             catch(OperationCanceledException)when(closing){return;}

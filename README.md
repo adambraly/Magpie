@@ -1,6 +1,6 @@
 # Magpie
 
-A Windows media viewer and organizer for photos, animated GIFs and video. Browse nested folders and network shares in place, tag files, review exact duplicates, and compare video compression settings.
+A Windows media viewer and organizer for photos, animated GIF and WebP files, and video. Browse nested folders and network shares in place, tag files, review exact duplicates, and compare video compression settings.
 
 **[Download Magpie for Windows x64](https://github.com/adambraly/Magpie/releases/latest)** · [User guide](GUIDE.md) · [Build and test](src/Magpie/BUILD.md)
 
@@ -9,7 +9,7 @@ A Windows media viewer and organizer for photos, animated GIFs and video. Browse
 ## Get started
 
 1. Download the **win-x64.zip** asset from the [latest release](https://github.com/adambraly/Magpie/releases/latest) and extract the entire ZIP.
-2. Open **Magpie.exe** inside the extracted folder. Keep the `libvlc` and `ffmpeg` folders beside it. The Windows build includes the .NET Desktop runtime, libVLC, FFmpeg and FFprobe.
+2. Open **Magpie.exe** inside the extracted folder. Keep the `libvlc`, `webp` and `ffmpeg` folders beside it. The Windows build includes the .NET Desktop runtime, libVLC, libwebp, FFmpeg and FFprobe.
 3. Drop a folder into the window or select **Add** beside Folders. You can also paste a network path.
 
 The download is unsigned. Windows may ask for confirmation. GPU encoding is optional and requires compatible hardware and drivers.
@@ -22,6 +22,7 @@ Shift + wheel changes thumbnail size. Open a file to switch to Viewer, drag the 
 
 ## Organize and compress
 
+- **Move files** by dragging thumbnails from the Gallery or Viewer strip onto a folder. **Recents** keeps shortcuts to the last 12 library folders opened or moved into. Press Ctrl+Z to undo the last move.
 - **Tag files** with T, pick recent tags, or press Tab to complete a suggested name. Open **Tagged** to check multiple tags and see files that have all of them. Search with `#road trip` to match tag text only.
 - **Review duplicates** with previews, selection rules and protected reference folders.
 - **Delete from Viewer** with Delete, then Enter. Esc cancels. The next file opens in the current order, or the preceding file at the end of the list.

@@ -53,6 +53,10 @@ public partial class Shell:Window {
         PreviewKeyDown+=KeyPressed;
         PreviewDragEnter+=DragHover;
         PreviewDragOver+=DragHover;
+        PreviewDragLeave+=(_,_)=>{
+            if(draggingMedia==null)return;
+            ClearFolderHover();DescribeDrop(null);
+        };
         PreviewDrop+=ReceiveDrop;
         Closing+=(_,e)=>{
             if(busy){e.Cancel=true;Note("Wait for the file operation to finish.");return;}
@@ -160,8 +164,7 @@ public partial class Shell:Window {
     async Task AddRoots(IEnumerable<string> paths,string? focus=null){
         List<string> added=[];
         foreach(string path in paths){
-            if(cfg.Roots.Any(r=>Under(path,r)))continue;
-            cfg.Roots.RemoveAll(x=>Under(x,path));cfg.Roots.Add(path);added.Add(path);
+            if(LibraryFolders.Add(cfg.Roots,path))added.Add(path);
         }
         db.Save();scope="all";hold=true;FindBox.Clear();Type.SelectedIndex=0;hold=false;search.Stop();
         if(fullReading){await Rescan(focus);return;}
@@ -225,7 +228,7 @@ public partial class Shell:Window {
         var label=Label(name.ToUpperInvariant(),11,"Muted",true);label.FontWeight=FontWeights.Bold;
         label.Margin=new(11,14,4,4);CollectionsNav.Children.Add(label);
     }
-    Button NavItem(Panel parent,string key,string caption,string icon,int? n=null,int depth=0,bool child=false,Action? run=null,string? color=null) {
+    Button NavItem(Panel parent,string key,string caption,string icon,int? n=null,int depth=0,bool child=false,Action? run=null,string? color=null,string? detail=null) {
         bool on=scope==key;
         var b=Btn("",run??(()=>Browse(key)),"","Navigation");
         bool folder=key.StartsWith("dir:");
@@ -245,7 +248,8 @@ public partial class Shell:Window {
                 slot.Child=arrow;slot.ToolTip=expanded.Contains(key)?"Collapse":"Expand";
                 slot.PreviewMouseLeftButtonDown+=(_,e)=>{e.Handled=true;if(!expanded.Remove(key))expanded.Add(key);DrawFolders();};
             }
-            line.Children.Add(slot);
+            if(detail==null)line.Children.Add(slot);
+            else line.Margin=new(6,2,0,2);
             line.Children.Add(FolderIcon(on));
         }else{
             FrameworkElement sym=color==null?Symbol(icon,on?"Accent":key=="star"?"HeartTone":"Muted"):
@@ -254,27 +258,61 @@ public partial class Shell:Window {
         }
         if(n.HasValue){var count=Label(n.Value.ToString("N0"),12,on?"Accent":"Subtle");count.Margin=new(8,0,0,0);DockPanel.SetDock(count,Dock.Right);line.Children.Add(count);}
         var name=Label(caption,folder?13:14,on?"Accent":"Ink",on);
-        name.Tag="Caption";line.Children.Add(name);b.Content=line;parent.Children.Add(b);return b;
+        name.Tag="Caption";
+        if(string.IsNullOrEmpty(detail))line.Children.Add(name);
+        else{
+            var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
+            labels.Children.Add(name);labels.Children.Add(Label(detail,11.5,"Muted"));
+            line.Children.Add(labels);
+        }
+        b.Content=line;parent.Children.Add(b);return b;
     }
     static void Menu(Button b,string name,Action act) {
         b.ContextMenu??=new ContextMenu();var item=new MenuItem{Header=name};item.Click+=(_,_)=>act();b.ContextMenu.Items.Add(item);
     }
+    static string RecentParent(string path){
+        string? parent=Path.GetDirectoryName(path);
+        if(parent==null)return "";
+        if(parent.Length<=26)return parent;
+        string leaf=Path.GetFileName(parent);
+        string? above=Path.GetDirectoryName(parent);
+        if(above==null)return parent;
+        string pair=Path.Combine(Path.GetFileName(above),leaf);
+        return @"…\"+(pair.Length<=26?pair:leaf);
+    }
     void DrawFolders(){
         Nav.Children.Clear();
+        bool recent=RecentMode.IsChecked==true;
+        CollectionsNav.Visibility=Vis(!recent&&draggingMedia==null);
         void Folder(string path,int depth){
             string key="dir:"+path;
-            var b=NavItem(Nav,key,Path.GetFileName(path)==""?path:Path.GetFileName(path),"\uE838",folderCounts.GetValueOrDefault(path),depth,folderChildren.Contains(path),
-                ()=>{expanded.Add(key);Browse(key);});
-            b.ToolTip=path;
+            var b=NavItem(Nav,key,Path.GetFileName(path)==""?path:Path.GetFileName(path),"\uE838",folderCounts.GetValueOrDefault(path),depth,!recent&&folderChildren.Contains(path),
+                ()=>{expanded.Add(key);Browse(key);if(recent)NavScroll.ScrollToTop();},detail:recent?RecentParent(path):null);
+            b.ToolTip=path+"\nDrop media here to move it.";
             if(offline.TryGetValue(path,out var problem)){b.ToolTip=path+"\n"+problem+"\nPress F5 to reconnect.";b.Opacity=.65;}
             Menu(b,"Show in Explorer",()=>Explore(path));
+            if(recent){
+                Menu(b,"Remove from Recents",()=>{cfg.RecentFolders.RemoveAll(p=>CI.Equals(p,path));db.Save();DrawFolders();});
+                return;
+            }
             if(depth==0)Menu(b,"Remove from library",async()=>{if(Confirm("Remove this folder from your library? Files and saved tags stay in place.\n\n"+path)){
-                cfg.Roots.Remove(path);offline.Remove(path);scope="all";db.Save();ChangedPath(path,true);
+                cfg.Roots.Remove(path);cfg.RecentFolders.RemoveAll(p=>Under(p,path));
+                offline.Remove(path);scope="all";db.Save();ChangedPath(path,true);
                 if(fullReading)await Rescan();else{await FlushChanges(null,true);WatchFolders();CacheIndex(true);}
             }});
             if(expanded.Contains(key))foreach(string d in folderChildren[path])Folder(d,depth+1);
         }
-        foreach(string r in cfg.Roots)Folder(r,0);
+        if(!recent){foreach(string r in cfg.Roots)Folder(r,0);return;}
+        foreach(string path in cfg.RecentFolders){
+            if(dirs.BinarySearch(path,CI)>=0&&cfg.Roots.Any(r=>Under(path,r)))Folder(path,0);
+        }
+        if(Nav.Children.Count==0){
+            Nav.Children.Add(new TextBlock{Text="Folders you open or move files into will appear here.",Style=(Style)FindResource("Note"),
+                TextWrapping=TextWrapping.Wrap,Margin=new(10,8,8,12)});
+        }
+        if(cfg.RecentFolders.Count>0)Nav.Children.Add(Btn("Clear recents",()=>{
+            cfg.RecentFolders.Clear();db.Save();DrawFolders();
+        },"","Flat","Clear these shortcuts. Your folders and files stay in place."));
     }
     void DrawNav(){
         PinnedNav.Children.Clear();
@@ -289,7 +327,7 @@ public partial class Shell:Window {
         var deleted=cfg.Originals.Count(x=>x.Replacement==null);
         if(deleted>0)NavItem(PinnedNav,"trash","Recently deleted","\uE74D",deleted,run:()=>ShowOriginals(this,true));
         ShowTagPanel();
-        if(scope=="tagged")return;
+        if(TagPanel.Visibility==Visibility.Visible)return;
         DrawFolders();
         CollectionsNav.Children.Clear();
         if(cfg.Saved.Count>0){
@@ -304,6 +342,7 @@ public partial class Shell:Window {
         }
     }
     void Browse(string key,bool reset=false){
+        if(key.StartsWith("dir:")){LibraryFolders.Remember(cfg,key[4..]);db.Save();}
         scope=key;hold=true;requiredTags.Clear();TagFind.Clear();FindBox.Clear();if(reset)Type.SelectedIndex=0;hold=false;search.Stop();
         selected.Clear();DrawNav();Filter(fromTop:key=="tagged");
     }
@@ -373,7 +412,8 @@ public partial class Shell:Window {
             }else if(big){index=idx;SetLayout(false,false);}else ChooseItem(idx);
         });
         b.Style=(Style)FindResource("Poster");
-        b.Padding=new(2);b.Margin=big?new(3,2,3,3):new(2,3,2,3);b.BorderThickness=new(1.5);b.ToolTip=a.FileName;
+        b.Padding=new(2);b.Margin=big?new(3,2,3,3):new(2,3,2,3);b.BorderThickness=new(1.5);
+        b.ToolTip=a.FileName+"\nDrag to a folder or recent destination to move.";
         if(active){b.SetResourceReference(BorderBrushProperty,"Accent");b.SetResourceReference(BackgroundProperty,"Tint");}
         else{b.Background=Brushes.Transparent;b.BorderBrush=Brushes.Transparent;}
         System.Windows.Automation.AutomationProperties.SetName(b,a.Name);
@@ -381,7 +421,7 @@ public partial class Shell:Window {
         Grid pic=new(){ClipToBounds=true};pic.SetResourceReference(BackgroundProperty,"Field");
         pic.SizeChanged+=(_,e)=>pic.Clip=new RectangleGeometry(new Rect(e.NewSize),7,7);
         var im=new Image{Stretch=Stretch.Uniform};RenderOptions.SetBitmapScalingMode(im,BitmapScalingMode.HighQuality);pic.Children.Add(im);
-        if(a.Movie||big&&a.Ext=="gif"){
+        if(a.Movie||big&&a.Ext is "gif" or "webp"){
             var badge=new Border{Background=BrushOf("#D2090C10"),CornerRadius=new(4),Padding=new(6,3,6,3),Margin=new(6),HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Bottom};
             var content=Row();
             if(a.Movie)content.Children.Add(new System.Windows.Shapes.Path{Data=Geometry.Parse("M0,0 L7,4 0,8 Z"),Fill=Brushes.White,VerticalAlignment=VerticalAlignment.Center});
@@ -409,6 +449,7 @@ public partial class Shell:Window {
         }
         box.Children.Add(pic);
         int edge=big?tilePixels:GalleryLayout.StandardPreview;
+        EnableMediaDrag(b,a);
         b.Content=box;_=FillImage(im,a,thumbs.Token,edge);
         if(a.Movie&&!multi)HoverPreview(b,im,a,thumbs.Token,edge);
         return b;

@@ -12,11 +12,14 @@
      <TextBlock Text="LIBRARY" x:Name="LibraryHeading" Style="{StaticResource Overline}" Foreground="{DynamicResource Muted}" Margin="12,17,0,9"/>
      <StackPanel x:Name="PinnedNav" AutomationProperties.Name="Library shortcuts"/>
     </StackPanel>
-    <Border Grid.Row="1" x:Name="FolderHeader" BorderBrush="{DynamicResource Edge}" BorderThickness="0,1,0,0" Margin="4,10,3,0" Padding="8,5,0,5">
+    <Border Grid.Row="1" x:Name="FolderHeader" BorderBrush="{DynamicResource Edge}" BorderThickness="0,1,0,0" Margin="1,10,1,0" Padding="0,6,0,6">
      <DockPanel>
       <Button DockPanel.Dock="Right" x:Name="AddFolderButton" Style="{StaticResource Flat}" MinHeight="29" FontSize="12" Foreground="{DynamicResource Accent}" Padding="4" Margin="1,0,0,0" AutomationProperties.Name="Add folder"/>
       <Button DockPanel.Dock="Right" x:Name="PasteFolderButton" Style="{StaticResource Flat}" MinHeight="29" Width="30" Padding="4" Margin="1,0,0,0" Foreground="{DynamicResource Muted}" AutomationProperties.Name="Paste folder path"/>
-      <TextBlock Text="FOLDERS" Style="{StaticResource Overline}" Foreground="{DynamicResource Muted}"/>
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+       <RadioButton x:Name="FolderMode" Style="{StaticResource Segment}" GroupName="FolderList" IsChecked="True" Content="Folders" FontSize="12" Padding="6,5" ToolTip="Library folders and their subfolders. Drop media on a folder to move it."/>
+       <RadioButton x:Name="RecentMode" Style="{StaticResource Segment}" GroupName="FolderList" Content="Recents" FontSize="12" Padding="6,5" ToolTip="Recently opened folders and move destinations in your library"/>
+      </StackPanel>
      </DockPanel>
     </Border>
     <ScrollViewer Grid.Row="2" x:Name="NavScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Folders and smart folders">
@@ -260,5 +263,12 @@
     <TextBlock x:Name="Status" Style="{StaticResource Note}" Visibility="Collapsed" Height="29"/>
    </DockPanel>
   </Grid>
+  <Border x:Name="DragNotice" Grid.Column="2" IsHitTestVisible="False" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+          Margin="18,0,18,16" MaxWidth="540" Background="{DynamicResource Rail}" BorderBrush="{DynamicResource Accent}" BorderThickness="1" CornerRadius="9" Padding="14,9">
+   <StackPanel>
+    <TextBlock x:Name="DragTitle" Foreground="{DynamicResource Accent}" FontWeight="SemiBold"/>
+    <TextBlock x:Name="DragPath" Foreground="{DynamicResource Ink}" Margin="0,3,0,0" TextWrapping="Wrap" MaxHeight="80"/>
+   </StackPanel>
+  </Border>
  </Grid>
 </Window>
