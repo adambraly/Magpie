@@ -55,6 +55,15 @@ public partial class Shell{
         TagFind.Text="road";
         TagList.SelectedItems.Add(TagList.Items[0]);
         check(requiredTags.Count==2&&view.Single()==chosen,"narrowing tag names preserves hidden selections");
+        MatchAnyTags.IsChecked=true;
+        check(MatchAnyTag&&requiredTags.Count==2&&view.Count==12&&view.Contains(chosen)&&
+            view.All(a=>a.Data.Tags.Contains("Landscape",CI)),"Match any includes hidden selections once");
+        var either=CurrentSearch("Any landscape or road trip");
+        MatchAllTags.IsChecked=true;
+        check(view.Single()==chosen&&requiredTags.Count==2,"switch back to Match all with the same selection");
+        RestoreTags(either);RefreshTags();Filter(fromTop:true);
+        check(MatchAnyTag&&view.Count==12&&!cfg.MatchAnyTag,"smart folders restore Match any without changing the default");
+        MatchAllTags.IsChecked=true;
         TagFind.Clear();TagOrder.SelectedIndex=2;
         check(TagList.SelectedItems.Count==2&&view.Single()==chosen,"sorting tags keeps all checked filters");
         ClearTags.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

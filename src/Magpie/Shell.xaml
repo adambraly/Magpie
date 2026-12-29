@@ -40,9 +40,14 @@
        <Button x:Name="ClearTagFind" Visibility="Collapsed" Content="×" HorizontalAlignment="Right" Style="{StaticResource Flat}" Padding="0" Width="23" MinHeight="24" FontSize="16" Margin="2" ToolTip="Show all tag names" AutomationProperties.Name="Clear tag search"/>
       </Grid>
       <ComboBox DockPanel.Dock="Top" x:Name="TagOrder" Margin="2,0" FontSize="13" AutomationProperties.Name="Sort tags" ToolTip="Sort tag names or the number of files tagged across your library"/>
-      <DockPanel DockPanel.Dock="Top" Margin="6,3,0,4">
-       <Button x:Name="ClearTags" DockPanel.Dock="Right" Content="Clear" Style="{StaticResource Flat}" FontSize="12" Padding="6,2" MinHeight="25" Margin="0" ToolTip="Clear selected tags" AutomationProperties.Name="Clear selected tags"/>
-       <TextBlock x:Name="MatchLabel" Style="{StaticResource Note}" FontSize="12" ToolTip="Files must have every selected tag"/>
+      <DockPanel DockPanel.Dock="Top" Margin="2,6,0,5">
+       <Button x:Name="ClearTags" DockPanel.Dock="Right" Content="Clear" Style="{StaticResource Flat}" FontSize="12" Padding="4,2" MinHeight="25" Margin="3,0,0,0" ToolTip="Clear selected tags" AutomationProperties.Name="Clear selected tags"/>
+       <Border Background="{DynamicResource Field}" BorderBrush="{DynamicResource Edge}" BorderThickness="1" CornerRadius="8" Padding="2">
+        <UniformGrid Columns="2" AutomationProperties.Name="Match selected tags">
+         <RadioButton x:Name="MatchAllTags" GroupName="TagMatch" Style="{StaticResource Segment}" Content="Match all" IsChecked="True" Padding="2,4" FontSize="12" ToolTip="Show files that have every selected tag"/>
+         <RadioButton x:Name="MatchAnyTags" GroupName="TagMatch" Style="{StaticResource Segment}" Content="Match any" Padding="2,4" FontSize="12" ToolTip="Show files that have at least one selected tag, including files with several"/>
+        </UniformGrid>
+       </Border>
       </DockPanel>
       <Grid>
        <ListBox x:Name="TagList" Background="Transparent" BorderThickness="0" SelectionMode="Multiple"

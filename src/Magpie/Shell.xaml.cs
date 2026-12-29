@@ -343,16 +343,18 @@ public partial class Shell:Window {
     }
     void Browse(string key,bool reset=false){
         if(key.StartsWith("dir:")){LibraryFolders.Remember(cfg,key[4..]);db.Save();}
+        if(key=="tagged")SetTagMatch(cfg.MatchAnyTag);
         scope=key;hold=true;requiredTags.Clear();TagFind.Clear();FindBox.Clear();if(reset)Type.SelectedIndex=0;hold=false;search.Stop();
         selected.Clear();DrawNav();Filter(fromTop:key=="tagged");
     }
-    string ScopeName=>scope switch{"star"=>"Favorites","tagged"=>requiredTags.Count==0?"Tagged":string.Join(" + ",requiredTags),"none"=>"Untagged","resume"=>"Continue watching","dupes"=>"Exact duplicates",_ when scope.StartsWith("tag:")=>scope[4..],_ when scope.StartsWith("dir:")=>new DirectoryInfo(scope[4..]).Name,_=>"All media"};
+    string ScopeName=>scope switch{"star"=>"Favorites","tagged"=>requiredTags.Count==0?"Tagged":string.Join(MatchAnyTag?" or ":" + ",requiredTags),"none"=>"Untagged","resume"=>"Continue watching","dupes"=>"Exact duplicates",_ when scope.StartsWith("tag:")=>scope[4..],_ when scope.StartsWith("dir:")=>new DirectoryInfo(scope[4..]).Name,_=>"All media"};
     void Filter(string? focus=null,bool preserve=false,bool fromTop=false){
         if(closing)return;
         string media=Type.SelectedItem as string??"All types";
         var query=new MediaSearch(FindBox.Text);
+        bool matchAny=MatchAnyTag;
         IEnumerable<Asset> result=scope switch{
-            "tagged"=>library.Where(a=>TagCatalog.Includes(a,requiredTags)),
+            "tagged"=>library.Where(a=>TagCatalog.Includes(a,requiredTags,matchAny)),
             "star"=>library.Where(a=>a.Data.Favorite),"none"=>library.Where(a=>a.Data.Tags.Count==0),
             "resume"=>library.Where(a=>a.Data.Resume>0),"dupes"=>library.Where(a=>duplicates?.Contains(a.FileName)==true),
             _ when scope.StartsWith("tag:")=>library.Where(a=>a.Data.Tags.Contains(scope[4..],CI)),
@@ -394,7 +396,7 @@ public partial class Shell:Window {
         LayoutMode.IsEnabled=any;
         WelcomeTitle.Text=cfg.Roots.Count==0?"Add your first folder":library.Count==0?"No readable media yet":"No matching files";
         WelcomeText.Text=cfg.Roots.Count==0?"Drop a folder here or choose one below. Magpie includes subfolders and keeps your files where they are.":library.Count==0?"Add another folder or reconnect your drive, then refresh the library.":
-            scope=="tagged"?(tagCatalog.Tagged==0?"Open a file in All media and press T to add your first tag.":"Uncheck a tag, clear the selected tags or adjust the search and file type."):
+            scope=="tagged"?(tagCatalog.Tagged==0?"Open a file in All media and press T to add your first tag.":"Try different tags, clear the selection or adjust the search and file type."):
             "Try a different search, turn on subfolders, or return to all media.";
         Choose.Content=library.Count==0?Caption("\uE710","Add a folder"):"Show all media";
         if(!any||grid){if(fullscreen)Full();sliding=false;StopMedia();current=null;Position.Text="";if(any)DrawGrid();return;}

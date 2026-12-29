@@ -15,7 +15,7 @@
     <Description>Media viewer and organizer</Description>
     <RootNamespace>Magpie</RootNamespace>
     <ApplicationIcon>Magpie.ico</ApplicationIcon>
-    <Version>1.9.4</Version>
+    <Version>1.9.5</Version>
     <WebpPackage>photosauce.nativecodecs.libwebp</WebpPackage>
     <WebpVersion>1.6.0-preview1</WebpVersion>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

@@ -28,8 +28,22 @@ internal static class TagChecks {
             "sort tag list by file count or alphabetical order and narrow names");
         HashSet<string> picked=new(CI){"beach","road trip"};
         check(files.Where(f=>TagCatalog.Includes(f,picked)).SequenceEqual([trip]),"sidebar requires all exact tags, including case variants");
+        var roadOnly=File("Drive.jpg","ROAD TRIP");
+        Asset[] candidates=[..files,roadOnly];
+        check(candidates.Where(f=>TagCatalog.Includes(f,picked,true)).SequenceEqual([trip,split,roadOnly]),
+            "Match any includes either exact tag and returns a file with both only once");
+        check(candidates.Where(f=>TagCatalog.Includes(f,picked)).SequenceEqual([trip]),
+            "Match all keeps only the intersection after switching back");
+        picked.Add("missing");
+        check(candidates.Count(f=>TagCatalog.Includes(f,picked,true))==3&&!candidates.Any(f=>TagCatalog.Includes(f,picked)),
+            "a missing saved tag does not hide other matches in Match any");
+        picked.Remove("missing");picked.Remove("beach");
+        check(candidates.All(f=>TagCatalog.Includes(f,picked)==TagCatalog.Includes(f,picked,true)),
+            "both tag modes agree with a single selection");
         picked.Clear();
         check(files.Count(f=>TagCatalog.Includes(f,picked))==4,"clearing selected tags stays in Tagged");
+        check(files.Count(f=>TagCatalog.Includes(f,picked,true))==4&&!TagCatalog.Includes(plain,picked,true),
+            "clearing Match any shows all tagged files and excludes untagged media");
         var order=new BrowseOrder();
         check(order.Sort(files,"Most tags",false).First()==split&&order.Sort(files,"Fewest tags",false).First()==plain,
             "sort media by tag count");
@@ -40,6 +54,13 @@ internal static class TagChecks {
         var saved=JsonSerializer.Deserialize<Options>(JsonSerializer.Serialize(options))!;
         check(saved.Saved.Single().RequiredTags!.SequenceEqual(["Beach","Road Trip"])&&saved.RecentTags.SequenceEqual(options.RecentTags),
             "tag combinations and recents survive settings round trip");
+        options.MatchAnyTag=true;
+        options.Saved.Add(options.Saved[0] with{Title="Either",MatchAnyTag=true});
+        saved=JsonSerializer.Deserialize<Options>(JsonSerializer.Serialize(options))!;
+        check(saved.MatchAnyTag&&!saved.Saved[0].MatchAnyTag&&saved.Saved[1].MatchAnyTag,
+            "smart folders and the default tag mode persist independently");
+        var legacyTags=JsonSerializer.Deserialize<Options>("""{"Saved":[{"Scope":"tagged","RequiredTags":["Beach","Road Trip"]}]}""")!;
+        check(!legacyTags.MatchAnyTag&&!legacyTags.Saved[0].MatchAnyTag,"existing tag filters default to Match all");
         var old=JsonSerializer.Deserialize<Options>("""{"Saved":[{"Scope":"tag:Beach","Title":"Trip"}]}""")!;
         check(old.RecentTags.Count==0&&old.Saved[0].RequiredTags==null,"older libraries start without invented recent tags");
         var edit=new TagEntry("Beach, ro",9);

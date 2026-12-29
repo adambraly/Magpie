@@ -61,12 +61,14 @@ public partial class Shell {
         d.OK(button,()=>t.Text.Trim().Length>0);d.Loaded+=(_,_)=>{t.Focus();t.SelectAll();};
         return d.ShowDialog()==true?t.Text.Trim():null;
     }
+    Search CurrentSearch(string name)=>new(name,scope,FindBox.Text,Type.Text,Deep.IsChecked==true,Sort.Text,
+        scope=="tagged"?requiredTags.ToArray():null,scope=="tagged"&&MatchAnyTag);
     void SaveSearch(){
-        string? name=Prompt("Save smart folder","Save the current location, search, file type and sort order.","Save",ScopeName);
+        string? name=Prompt("Save smart folder","Save the current location, tag filters, search, file type and sort order.","Save",ScopeName);
         if(name==null)return;
         if(cfg.Saved.Any(x=>CI.Equals(x.Title,name))&&!Confirm("Update this smart folder?"))return;
         cfg.Saved.RemoveAll(x=>CI.Equals(x.Title,name));
-        cfg.Saved.Add(new(name,scope,FindBox.Text,Type.Text,Deep.IsChecked==true,Sort.Text,scope=="tagged"?requiredTags.ToArray():null));db.Save();DrawNav();
+        cfg.Saved.Add(CurrentSearch(name));db.Save();DrawNav();
     }
     void TagFiles(List<Asset> list){
         if(list.Count==0)return;

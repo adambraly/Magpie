@@ -16,9 +16,15 @@ internal sealed class TagCatalog {
         }
         Tags=counts.Select(x=>new TagCount(x.Key,x.Value)).OrderBy(t=>t.Name,CI).ToArray();
     }
-    internal static bool Includes(Asset file,HashSet<string> required){
+    internal static bool Includes(Asset file,HashSet<string> required,bool matchAny=false){
         var tags=file.Data.Tags;
-        if(tags.Count==0||tags.Count<required.Count)return false;
+        if(tags.Count==0)return false;
+        if(required.Count==0)return true;
+        if(matchAny){
+            foreach(var tag in tags)if(required.Contains(tag))return true;
+            return false;
+        }
+        if(tags.Count<required.Count)return false;
         foreach(var name in required)if(!tags.Contains(name,CI))return false;
         return true;
     }

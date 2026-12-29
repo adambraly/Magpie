@@ -1,4 +1,4 @@
-# Magpie 1.9.4
+# Magpie 1.9.5
 
 Download the Windows x64 ZIP and extract the entire folder before opening **Magpie.exe**. Keep the **ffmpeg**, **libvlc** and **webp** folders alongside it. If an older version is open, let its encoding queue finish before closing it. Magpie reuses the existing catalog, tags, saved folders, recovery records and settings. A custom display name stays in place. To restore the default, clear **Settings → Appearance → App name** and save.
 
@@ -82,7 +82,12 @@ Choose **Delete selected** in this same window, check the confirmation, then cho
 
 Press **T** to tag the current file or a selection. Click a recent tag, or start typing and press **Tab** to complete the highlighted suggestion. Separate tags with commas and press **Enter** to apply them. Magpie remembers up to eight recently applied tags, including those added with number keys. Set up those shortcuts under **Settings → Quick tags**. In Viewer, only the **×** on a tag removes it.
 
-Choose **Tagged** in the sidebar for all files with at least one tag. Check several tags to require every one of them. **Find a tag** narrows the list of names and keeps your selections. **Clear** unchecks them all. Choose **Folders** to return to all media and the folder tree.
+Choose **Tagged** to see all files with at least one tag. Check tags and switch between **Match all** and **Match any** without losing your selections.
+
+- **Match all** requires every checked tag. With Travel and Beach checked, only files with both appear.
+- **Match any** includes files with Travel, Beach, or both. Each file appears once.
+
+Magpie remembers your last choice for Tagged. Each smart folder saves its own mode. Existing smart folders use **Match all**. **Find a tag** narrows the list of names and keeps your selections. **Clear** unchecks the tags and shows all tagged files that match your other filters. Choose **Folders** to return to all media and the folder tree.
 
 - Sort the tag list by name or by the number of files using each tag across your library.
 - Use **Sort by → Most tags** or **Fewest tags** above the media to order files by how many tags they have.
@@ -95,7 +100,7 @@ Choose **Tagged** in the sidebar for all files with at least one tag. Check seve
 | `#travel #beach` | Both travel and beach in tags |
 | `sunset #travel .webm >50 -#reviewed` | WebM files over 50 MB matching sunset, with a travel tag and no tag containing reviewed |
 
-The **#** is part of the search syntax. Leave it off when creating tags. Put ordinary words before a tag filter, or use a quoted tag before ordinary words. Use `is:favorite` to include favorites. **Save view** keeps the selected tags, query, media type and sort order together as a smart folder. Right-click a saved view to remove it.
+The **#** is part of the search syntax. Leave it off when creating tags. Put ordinary words before a tag filter, or use a quoted tag before ordinary words. Use `is:favorite` to include favorites. **Save view** keeps the selected tags, matching mode, query, media type and sort order together as a smart folder. Right-click a saved view to remove it.
 
 Drag a thumbnail from the Gallery or the strip below the Viewer onto a folder under **Folders** or **Recents**. Releasing over a highlighted folder moves the file immediately. Hold over a folder to expand it, hover over either tab to switch lists, or move near the top or bottom of the list to scroll. Press **Esc** to cancel a drag. Dragging a selected thumbnail moves the selection, including other pages. Dragging an unselected thumbnail moves only that file. Files already in the target folder stay put.
 

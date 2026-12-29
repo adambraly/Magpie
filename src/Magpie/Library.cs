@@ -12,7 +12,7 @@ public sealed class Info {
     public Info Copy()=>new(){Tags=[..Tags],Favorite=Favorite,Rotation=Rotation,Marks=[..Marks]};
 }
 public sealed record Transfer(string From,string To,long Bytes,long Stamp);
-public sealed record Search(string Title,string Scope,string Query,string Kind,bool Recursive,string Order,string[]? RequiredTags=null);
+public sealed record Search(string Title,string Scope,string Query,string Kind,bool Recursive,string Order,string[]? RequiredTags=null,bool MatchAnyTag=false);
 public sealed class Options {
     public const string DefaultName="Magpie";
     string name=DefaultName;
@@ -30,6 +30,7 @@ public sealed class Options {
     public List<string> Quick {get;set;}=[];
     public List<string> RecentTags {get;set;}=[];
     public int TagSort {get;set;}
+    public bool MatchAnyTag {get;set;}
     public bool Dark {get;set;}
     public double SidebarWidth {get;set;}=252;
     public double StripHeight {get;set;}=85;

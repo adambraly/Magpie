@@ -1,4 +1,4 @@
-# Third-party software in Magpie 1.9.4 for Windows x64
+# Third-party software in Magpie 1.9.5 for Windows x64
 
 The [MIT license](LICENSE) applies to Magpie. The following components retain their own copyrights and licenses. The ZIP includes license texts in the `licenses` directory. For the unchanged FFmpeg and VLC components, download the matching source archives from the [v1.7.0 release](https://github.com/adambraly/Magpie/releases/tag/v1.7.0).
 
