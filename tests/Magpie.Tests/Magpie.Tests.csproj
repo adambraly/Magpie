@@ -16,6 +16,8 @@
     <Compile Include="../../src/Magpie/NativePreview.cs" />
     <Compile Include="../../src/Magpie/GalleryLayout.cs" />
     <Compile Include="../../src/Magpie/BrowseOrder.cs" />
+    <Compile Include="../../src/Magpie/MediaSearch.cs" />
+    <Compile Include="../../src/Magpie/TagEntry.cs" />
     <Compile Include="../../src/Magpie/IndexModel.cs;../../src/Magpie/Library.cs;../../src/Magpie/DuplicateScanner.cs;../../src/Magpie/CopySelection.cs;../../src/Magpie/RecoveryModel.cs;../../src/Magpie/RemovalSet.cs;../../src/Magpie/Engine.cs" />
   </ItemGroup>
 </Project>

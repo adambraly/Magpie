@@ -24,7 +24,7 @@ public partial class Shell:Window {
         MaximizeOnLoad();
         SetTheme(false);
         InitPlayer();
-        InitBrowser();
+        InitBrowser();InitTags();
         Choose.Click+=(_,_)=>{if(cfg.Roots.Count==0||library.Count==0)AddFolder();else Browse("all",true);};
         PasteButton.Click+=(_,_)=>PastePath();
         Wire(Reload,"\uE72C","Refresh folders",()=>_=Rescan());
@@ -39,7 +39,7 @@ public partial class Shell:Window {
         Wire(Settings,"\uE713","Settings",Preferences,true,true);
         SelectMode.Click+=(_,_)=>SetLayout(!multi||wasGrid,!multi);
         Type.ItemsSource=new[]{"All types","Photos","Videos","WebM","MP4","MKV","MOV","AVI","JPG","PNG","GIF","WebP","AVIF"};
-        Sort.ItemsSource=new[]{"Name","Newest","Oldest","Largest","Smallest","Folder","Shuffle"};
+        Sort.ItemsSource=new[]{"Name","Newest","Oldest","Largest","Smallest","Folder","Shuffle","Most tags","Fewest tags"};
         Type.SelectedIndex=Sort.SelectedIndex=0;Deep.IsChecked=cfg.Deep;
         Type.SelectionChanged+=(_,_)=>{if(!hold)Filter();};
         Sort.SelectionChanged+=(_,_)=>{if(!hold)Filter(fromTop:true);};
@@ -104,6 +104,7 @@ public partial class Shell:Window {
             "\uE80A"=>"M3 3H10V10H3Z M14 3H21V10H14Z M3 14H10V21H3Z M14 14H21V21H14Z",
             "\uEB51"=>"M12 21 L3.8 12.4 C-1.5 6.7 6 0 11 5.5 L12 6.6 13 5.5 C18 0 25.5 6.7 20.2 12.4 Z",
             "\uE8EC"=>"M3 4 Q3 3 4 3 H12 L22 13 13 22 3 12 Z M8.5 7.5 A1 1 0 1 1 6.5 7.5 A1 1 0 1 1 8.5 7.5",
+            "\uE8F4"=>"M3 3L21 21 M3 7V12L13 22 17 18 M6 3H12L22 13 20 15",
             "\uE823"=>"M21.5 12 A9.5 9.5 0 1 1 2.5 12 A9.5 9.5 0 1 1 21.5 12 M12 6 V12 L16 14",
             "\uE8C8"=>"M10 8H19Q21 8 21 10V19Q21 21 19 21H10Q8 21 8 19V10Q8 8 10 8Z M4.5 16Q2.5 16 2.5 14V4.5Q2.5 2.5 4.5 2.5H14Q16 2.5 16 4.5",
             "\uE9D9"=>"M3 5H20 M3 11H11 M3 17H10 M15 10L22 15 15 20Z",
@@ -279,48 +280,47 @@ public partial class Shell:Window {
         PinnedNav.Children.Clear();
         NavItem(PinnedNav,"all","All media","\uE80A",library.Count);
         NavItem(PinnedNav,"star","Favorites","\uEB51",library.Count(a=>a.Data.Favorite));
-        NavItem(PinnedNav,"none","Untagged","\uE8EC",library.Count(a=>a.Data.Tags.Count==0));
+        tagCatalog=new TagCatalog(library);
+        NavItem(PinnedNav,"tagged","Tagged","\uE8EC",tagCatalog.Tagged,run:()=>Browse("tagged",true));
+        NavItem(PinnedNav,"none","Untagged","\uE8F4",library.Count-tagCatalog.Tagged);
         NavItem(PinnedNav,"resume","Continue watching","\uE823",library.Count(a=>a.Data.Resume>0));
         NavItem(PinnedNav,"duplicate-tool","Find duplicates","\uE8C8",run:DetectDuplicates);
         if(lastScan!=null&&lastScan.Groups.Count>0)NavItem(PinnedNav,"dupes","Review copies","\uE8B3",lastScan.Extras,run:()=>ReviewDuplicates(lastScan));
         var deleted=cfg.Originals.Count(x=>x.Replacement==null);
         if(deleted>0)NavItem(PinnedNav,"trash","Recently deleted","\uE74D",deleted,run:()=>ShowOriginals(this,true));
+        ShowTagPanel();
+        if(scope=="tagged")return;
         DrawFolders();
         CollectionsNav.Children.Clear();
         if(cfg.Saved.Count>0){
             HeaderLabel("Smart folders");
             foreach(var saved in cfg.Saved){
                 var btn=NavItem(CollectionsNav,"saved:"+saved.Title,saved.Title,"\uE71C",run:()=>{
-                    hold=true;scope=saved.Scope;FindBox.Text=saved.Query;Sort.SelectedItem=saved.Order;Type.SelectedItem=saved.Kind;Deep.IsChecked=saved.Recursive;hold=false;
+                    hold=true;scope=saved.Scope;RestoreTags(saved);FindBox.Text=saved.Query;Sort.SelectedItem=saved.Order;Type.SelectedItem=saved.Kind;Deep.IsChecked=saved.Recursive;hold=false;
                     Filter(fromTop:true);DrawNav();Heading.Text=saved.Title;
                 });
                 Menu(btn,"Remove smart folder",()=>{cfg.Saved.Remove(saved);db.Save();DrawNav();});
             }
         }
-        HeaderLabel("Tags");
-        var tags=library.SelectMany(a=>a.Data.Tags).GroupBy(t=>t,CI).OrderBy(g=>g.Key,CI);
-        string[] palette=["#2CA48C","#8E78D0","#E78644","#4590D0","#CB6392"];
-        int i=0;
-        foreach(var tag in tags)NavItem(CollectionsNav,"tag:"+tag.Key,tag.Key,"\uE91F",tag.Count(),color:palette[i++%palette.Length]);
-        if(i==0){var t=Label("Press T to add a tag",12,"Muted");t.Margin=new(11,6,0,10);CollectionsNav.Children.Add(t);}
     }
     void Browse(string key,bool reset=false){
-        scope=key;hold=true;FindBox.Clear();if(reset)Type.SelectedIndex=0;hold=false;search.Stop();
-        selected.Clear();DrawNav();Filter();
+        scope=key;hold=true;requiredTags.Clear();TagFind.Clear();FindBox.Clear();if(reset)Type.SelectedIndex=0;hold=false;search.Stop();
+        selected.Clear();DrawNav();Filter(fromTop:key=="tagged");
     }
-    string ScopeName=>scope switch{"star"=>"Favorites","none"=>"Untagged","resume"=>"Continue watching","dupes"=>"Exact duplicates",_ when scope.StartsWith("tag:")=>scope[4..],_ when scope.StartsWith("dir:")=>new DirectoryInfo(scope[4..]).Name,_=>"All media"};
+    string ScopeName=>scope switch{"star"=>"Favorites","tagged"=>requiredTags.Count==0?"Tagged":string.Join(" + ",requiredTags),"none"=>"Untagged","resume"=>"Continue watching","dupes"=>"Exact duplicates",_ when scope.StartsWith("tag:")=>scope[4..],_ when scope.StartsWith("dir:")=>new DirectoryInfo(scope[4..]).Name,_=>"All media"};
     void Filter(string? focus=null,bool preserve=false,bool fromTop=false){
         if(closing)return;
         string media=Type.SelectedItem as string??"All types";
-        var terms=FindBox.Text.Split(' ',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries);
+        var query=new MediaSearch(FindBox.Text);
         IEnumerable<Asset> result=scope switch{
+            "tagged"=>library.Where(a=>TagCatalog.Includes(a,requiredTags)),
             "star"=>library.Where(a=>a.Data.Favorite),"none"=>library.Where(a=>a.Data.Tags.Count==0),
             "resume"=>library.Where(a=>a.Data.Resume>0),"dupes"=>library.Where(a=>duplicates?.Contains(a.FileName)==true),
             _ when scope.StartsWith("tag:")=>library.Where(a=>a.Data.Tags.Contains(scope[4..],CI)),
             _ when scope.StartsWith("dir:")=>library.Where(a=>Deep.IsChecked==true?Under(a.Dir,scope[4..]):CI.Equals(a.Dir,scope[4..])),
             _=>library};
         result=media switch{"All types"=>result,"Videos"=>result.Where(a=>a.Movie),"Photos"=>result.Where(a=>!a.Movie),"JPG"=>result.Where(a=>a.Ext is "jpg" or "jpeg"),_=>result.Where(a=>CI.Equals(a.Ext,media))};
-        if(terms.Length>0)result=result.Where(a=>terms.All(a.Matches));
+        if(!query.Empty)result=result.Where(query.Matches);
         var previous=view;
         view=browseOrder.Sort(result,Sort.SelectedItem as string,preserve);
         Heading.Text=ScopeName;Heading.ToolTip=scope.StartsWith("dir:")?scope[4..]:ScopeName;
@@ -354,7 +354,9 @@ public partial class Shell:Window {
         GalleryMode.IsChecked=grid;ViewerMode.IsChecked=!grid;
         LayoutMode.IsEnabled=any;
         WelcomeTitle.Text=cfg.Roots.Count==0?"Add your first folder":library.Count==0?"No readable media yet":"No matching files";
-        WelcomeText.Text=cfg.Roots.Count==0?"Drop a folder here or choose one below. Magpie includes subfolders and keeps your files where they are.":library.Count==0?"Add another folder or reconnect your drive, then refresh the library.":"Try a different search, turn on subfolders, or return to all media.";
+        WelcomeText.Text=cfg.Roots.Count==0?"Drop a folder here or choose one below. Magpie includes subfolders and keeps your files where they are.":library.Count==0?"Add another folder or reconnect your drive, then refresh the library.":
+            scope=="tagged"?(tagCatalog.Tagged==0?"Open a file in All media and press T to add your first tag.":"Uncheck a tag, clear the selected tags or adjust the search and file type."):
+            "Try a different search, turn on subfolders, or return to all media.";
         Choose.Content=library.Count==0?Caption("\uE710","Add a folder"):"Show all media";
         if(!any||grid){if(fullscreen)Full();sliding=false;StopMedia();current=null;Position.Text="";if(any)DrawGrid();return;}
         ChooseItem(index);

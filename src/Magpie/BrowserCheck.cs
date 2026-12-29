@@ -44,9 +44,32 @@ public partial class Shell{
         AutoplayVideos.IsChecked=autoplay;AutoplayVideos.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         for(int i=0;i<view.Count;i++){if(i%5==0)view[i].Data.Favorite=true;view[i].Data.Tags.Add(new[]{"Landscape","Travel","Coast","To edit"}[i%4]);}
         DrawNav();DrawInfo();await Task.Delay(400);shot("Viewer");
+        var tagsBefore=view[0].Data.Tags.Count;
+        var chip=(Border)Chips.Children[0];
+        var chipParts=((DockPanel)chip.Child).Children;
+        check(chipParts.OfType<Button>().Single().Content as string=="×"&&chipParts.OfType<TextBlock>().Any(),"only the x is a removal button");
+        var chosen=view[0];ApplyTags([chosen],["Road Trip"],false);
+        Browse("tagged",true);UpdateLayout();
+        check(tagCatalog.Tagged==46&&TagPanel.IsVisible&&TagList.Items.Count==5,"pinned Tagged view shows all tagged files");
+        TagList.SelectedItems.Add(TagList.Items.Cast<TagCount>().Single(t=>t.Name=="Landscape"));
+        TagFind.Text="road";
+        TagList.SelectedItems.Add(TagList.Items[0]);
+        check(requiredTags.Count==2&&view.Single()==chosen,"narrowing tag names preserves hidden selections");
+        TagFind.Clear();TagOrder.SelectedIndex=2;
+        check(TagList.SelectedItems.Count==2&&view.Single()==chosen,"sorting tags keeps all checked filters");
+        ClearTags.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        check(view.Count==46&&requiredTags.Count==0&&TagList.SelectedItems.Count==0,"clear all tag filters");
+        TagList.SelectedItems.Add(TagList.Items[0]);
+        RestoreTags(new Search("Earlier view","tag:Road Trip","","All types",true,"Name"));
+        RefreshTags();Filter(fromTop:true);
+        check(TagList.SelectedItems.Cast<TagCount>().Single().Name=="Road Trip"&&view.Single()==chosen,"restore only the saved checkmarks");
+        ClearTags.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        ApplyTags([chosen],["Road Trip"],true);
+        Browse("dir:"+root);
+        check(chosen.Data.Tags.Count==tagsBefore&&FolderHeader.IsVisible,"return to folders after filtering tags");
         double Top(FrameworkElement control)=>control.TranslatePoint(new(),Rail).Y;
         var shortcuts=PinnedNav.Children.OfType<Button>().ToArray();
-        check(shortcuts.Select(b=>b.Tag as string).Take(5).SequenceEqual(["all","star","none","resume","duplicate-tool"]),"library shortcuts are pinned");
+        check(shortcuts.Select(b=>b.Tag as string).Take(6).SequenceEqual(["all","star","tagged","none","resume","duplicate-tool"]),"library shortcuts are pinned");
         var fixedItems=shortcuts.Cast<FrameworkElement>().Concat([FolderHeader,AddFolderButton,PasteFolderButton,RailTools]).ToArray();
         var initial=fixedItems.Select(Top).ToArray();
         NavScroll.ScrollToBottom();await Dispatcher.InvokeAsync(()=>UpdateLayout(),DispatcherPriority.ContextIdle);
@@ -167,6 +190,18 @@ public partial class Shell{
                     reviewWindow.SizeCount.Text="2";
                     reviewWindow.Smallest.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     check(reviewWindow.Rows.Items.OfType<CopyRow>().Count(row=>row.Marked)==2,"inline size selection count");
+                    reviewWindow.SizeCount.Text="";
+                    void CheckAllSizes(string title,long size){
+                        reviewWindow.Rules.SelectedItem=reviewWindow.Rules.Items.OfType<ComboBoxItem>().Single(i=>Equals(i.Content,title));
+                        // Allow the menu's deferred selection handler to run before inspecting the checks.
+                        Dispatcher.Invoke(()=>{},DispatcherPriority.ContextIdle);
+                        var markedRows=reviewWindow.Rows.Items.OfType<CopyRow>().Where(row=>row.Marked).ToList();
+                        check(markedRows.Count==found.Groups.Where(g=>g.Each==size).Sum(g=>g.Extra)&&
+                            markedRows.All(r=>r.File!.Bytes==size)&&reviewWindow.Rows.SelectedItem==markedRows[0]&&
+                            reviewWindow.Rules.SelectedIndex==0,title+" ignores Copies and highlights the first selected row");
+                    }
+                    CheckAllSizes("Select all largest",found.Groups.Max(g=>g.Each));
+                    CheckAllSizes("Select all smallest",found.Groups.Min(g=>g.Each));
                     reviewWindow.Clear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     reviewWindow.Rows.SelectedIndex=1;
                     reviewWindow.OpenGrid.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

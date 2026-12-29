@@ -168,17 +168,18 @@ public partial class Shell {
             }
         };
         FindBox.SizeChanged+=(_,e)=>{
-            SearchLabel.Text=e.NewSize.Width<182?"Search":"Search files or tags";
-            SearchKey.Visibility=Vis(e.NewSize.Width>=224);
+            double width=e.NewSize.Width;
+            SearchLabel.Text=width<182?"Search":width<280?"Search files or tags":"Search files or tags   ·   # for tags only";
+            SearchKey.Visibility=Vis(width>=338||width is >=224 and <280);
         };
         Body.SizeChanged+=(_,e)=>{
             var width=e.NewSize.Width;
             FirstPage.Visibility=LastPage.Visibility=Vis(width>=755);
             TileSize.Width=width<755?78:115;
             FilterIcon.Visibility=Vis(width>=815);
-            QuickChecks.Margin=width<750?new(0):new(18,0,0,0);
+            QuickChecks.Margin=width<750&&Deep.Visibility==Visibility.Visible?new(0):new(14,0,0,0);
             SaveFilter.Content=Caption("\uE734",width>=895?"Save view":"");
-            if(width<850){Type.Width=100;Sort.Width=104;Deep.Content="Subfolders";}
+            if(width<850){Type.Width=100;Sort.Width=111;Deep.Content="Subfolders";}
             else{Type.Width=112;Sort.Width=119;Deep.Content="Include subfolders";}
         };
         FirstPage.Click+=(_,_)=>GoPage(0);

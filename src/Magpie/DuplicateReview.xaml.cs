@@ -13,6 +13,8 @@ internal partial class DuplicateReview:Window {
     const string Instructions="Click a row to preview it. Check files for deletion. One copy of each file always stays.";
     static readonly (string Title,CopyRule Rule,string Help)[] rules=[
         ("Select all outside the reference folder",CopyRule.Extras,"Select all copies outside the reference folder. Files in it are protected."),
+        ("Select all largest",CopyRule.AllLargest,"Check every extra copy tied for the largest file size shown, regardless of the Copies field."),
+        ("Select all smallest",CopyRule.AllSmallest,"Check every extra copy tied for the smallest file size shown, regardless of the Copies field."),
         ("Select all but the newest",CopyRule.KeepNewest,"Keep the most recently modified copy of each file and select the rest."),
         ("Select all but the oldest",CopyRule.KeepOldest,"Keep the earliest modified copy of each file and select the rest."),
         ("Select only the newest",CopyRule.Newest,"Select the most recently modified eligible copy of each file for deletion."),
@@ -155,19 +157,25 @@ internal partial class DuplicateReview:Window {
                 pattern=response.Replace('/','\\');
                 if(!pattern.Contains('*')&&!pattern.Contains('?'))pattern="*"+pattern+"*";
             }
-            bool bySize=rule is CopyRule.Smallest or CopyRule.Largest;
-            if(bySize&&(!int.TryParse(SizeCount.Text.Trim(),NumberStyles.None,CultureInfo.InvariantCulture,out limit)||limit<1)){
+            bool byCount=rule is CopyRule.Smallest or CopyRule.Largest;
+            bool allTies=rule is CopyRule.AllLargest or CopyRule.AllSmallest;
+            if(byCount&&(!int.TryParse(SizeCount.Text.Trim(),NumberStyles.None,CultureInfo.InvariantCulture,out limit)||limit<1)){
                 Hint.Text="Enter a whole number of copies, starting at 1.";Hint.ToolTip=Hint.Text;
                 SizeCount.Focus();SizeCount.SelectAll();return;
             }
             CopySelection.Apply(shown,rule,limit,pattern);
+            bool sameSize=allTies&&shown.All(s=>s.Match.Each==shown[0].Match.Each);
             if(CheckedOnly.IsChecked==true)Rebuild();
-            if(bySize){
+            if(byCount||allTies){
                 var first=shown.SelectMany(s=>s.Rows).FirstOrDefault(r=>r.Marked);
-                if(first!=null){Rows.SelectedItem=first;Rows.ScrollIntoView(first);}
-                string order=rule==CopyRule.Largest?"largest":"smallest";
+                if(first==null){UpdateCounts();return;}
+                Rows.SelectedItem=first;Rows.ScrollIntoView(first);
+                string order=rule is CopyRule.Largest or CopyRule.AllLargest?"largest":"smallest";
                 string kept=report.HasReference?"Reference copies stay.":"The newest copy of each file stays.";
-                UpdateCounts($"Selected the {order} available copies across visible results. {kept}");
+                string action=sameSize?$"All files are {first.SizeLabel}. Selected all extra copies.":
+                    allTies?$"Selected all extra copies at the {order} size ({first.SizeLabel}).":
+                    $"Selected the {order} available copies across visible results.";
+                UpdateCounts($"{action} {kept}");
             }else UpdateCounts(rules.First(x=>x.Rule==rule).Help);
         }finally{applying=false;}
     }

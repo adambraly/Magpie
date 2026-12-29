@@ -12,7 +12,7 @@ public sealed class Info {
     public Info Copy()=>new(){Tags=[..Tags],Favorite=Favorite,Rotation=Rotation,Marks=[..Marks]};
 }
 public sealed record Transfer(string From,string To,long Bytes,long Stamp);
-public sealed record Search(string Title,string Scope,string Query,string Kind,bool Recursive,string Order);
+public sealed record Search(string Title,string Scope,string Query,string Kind,bool Recursive,string Order,string[]? RequiredTags=null);
 public sealed class Options {
     public const string DefaultName="Magpie";
     string name=DefaultName;
@@ -27,6 +27,8 @@ public sealed class Options {
     [System.Text.Json.Serialization.JsonIgnore]
     public List<OriginalBackup> Originals {get;set;}=[];
     public List<string> Quick {get;set;}=[];
+    public List<string> RecentTags {get;set;}=[];
+    public int TagSort {get;set;}
     public bool Dark {get;set;}
     public double SidebarWidth {get;set;}=252;
     public double StripHeight {get;set;}=85;
@@ -59,16 +61,6 @@ public sealed class Asset {
     public static Asset Read(string path) {
         var f=new FileInfo(path);
         return new(){FileName=f.FullName,Bytes=f.Length,Stamp=f.LastWriteTimeUtc.Ticks};
-    }
-    public bool Matches(string term) {
-        bool deny=term.StartsWith('-'); if(deny)term=term[1..];
-        bool hit=term.StartsWith('#')?Data.Tags.Contains(term[1..],CI):
-            term.StartsWith('.')?CI.Equals(term[1..],Ext):
-            term.StartsWith('>') && double.TryParse(term[1..],out double min)?Bytes>min*1048576:
-            term.StartsWith('<') && double.TryParse(term[1..],out double max)?Bytes<max*1048576:
-            term=="is:favorite"?Data.Favorite:
-            FileName.Contains(term,StringComparison.OrdinalIgnoreCase)||Data.Tags.Any(t=>t.Contains(term,StringComparison.OrdinalIgnoreCase));
-        return hit!=deny;
     }
 }
 public static class Util {

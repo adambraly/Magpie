@@ -1,4 +1,4 @@
-# Magpie 1.8.0
+# Magpie 1.9.1
 
 Download the Windows x64 ZIP and extract the entire folder before opening **Magpie.exe**. Keep the **ffmpeg** and **libvlc** folders alongside it. If an older version is open, let its encoding queue finish before closing it. Magpie reuses the existing catalog, tags, saved folders, recovery records and settings. A custom display name stays in place. To restore the default, clear **Settings → Appearance → App name** and save.
 
@@ -64,7 +64,9 @@ Click a row for a preview. Click **Compare** or double-click a row to inspect tw
 
 Identical copies always have the same size. For example, if a 4 GB video has three copies and a 10 MB photo has two, **Select largest** with **Copies** set to 2 checks two video copies. **Select smallest** with **Copies** set to 1 checks one photo. Size selection keeps the newest copy of each file, or the protected copies in a reference folder.
 
-Open **More selection rules** for other ways to choose files. Hover over a rule to see what it does.
+Under **More selection rules**, **Select all largest** and **Select all smallest** check every extra copy tied for the largest or smallest file size shown. These rules ignore **Copies**. In the example above, **Select all largest** checks both extra video copies. If another video is exactly the same size, its extras are checked too. If all the files shown have the same size, either rule checks all extras.
+
+Hover over a rule to see what it does.
 
 - **Select all but the newest** keeps the most recently modified copy of each file and checks the rest. **Select only the newest** checks the most recent eligible copy itself. There are equivalent rules for the oldest. Alphabetical path order breaks ties.
 - With a reference folder, **Select all outside the reference folder** checks every unprotected copy in the results.
@@ -77,9 +79,22 @@ Choose **Delete selected** in this same window, check the confirmation, then cho
 
 ## Organize
 
-Press **T** to add or remove comma-separated tags. Assign up to nine quick tags in **Settings → Quick tags**. A file can have multiple tags without needing extra copies.
+Press **T** to tag the current file or a selection. Click a recent tag, or start typing and press **Tab** to complete the highlighted suggestion. Separate tags with commas and press **Enter** to apply them. Magpie remembers up to eight recently applied tags, including those added with number keys. Set up those shortcuts under **Settings → Quick tags**. In Viewer, only the **×** on a tag removes it.
 
-Search terms combine. For example, `#travel .webm >50 -#reviewed` finds travel WebMs larger than 50 MB without the reviewed tag. Use `is:favorite` to include favorites. Click a tag in the sidebar for multiword tags. The star above the viewer saves the current filter as a smart folder. Right-click a saved view to remove it.
+Choose **Tagged** in the sidebar for all files with at least one tag. Check several tags to require every one of them. **Find a tag** narrows the list of names and keeps your selections. **Clear** unchecks them all. Choose **Folders** to return to all media and the folder tree.
+
+- Sort the tag list by name or by the number of files using each tag across your library.
+- Use **Sort by → Most tags** or **Fewest tags** above the media to order files by how many tags they have.
+
+| Search | What it finds |
+| --- | --- |
+| `travel` | Names, folder paths and tags containing travel |
+| `#road trip` | A single tag containing the phrase road trip |
+| `#"road trip"` | The exact tag Road Trip, ignoring capitalization |
+| `#travel #beach` | Both travel and beach in tags |
+| `sunset #travel .webm >50 -#reviewed` | WebM files over 50 MB matching sunset, with a travel tag and no tag containing reviewed |
+
+The **#** is part of the search syntax. Leave it off when creating tags. Put ordinary words before a tag filter, or use a quoted tag before ordinary words. Use `is:favorite` to include favorites. **Save view** keeps the selected tags, query, media type and sort order together as a smart folder. Right-click a saved view to remove it.
 
 Choose **Select** to work in batches. **Select all** includes every match across pages. **Move / copy** lets you choose or create a destination, separate file types into folders, and optionally rename the group. Review the preview before confirming. Name collisions receive a numbered suffix.
 

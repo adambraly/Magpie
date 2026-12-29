@@ -22,7 +22,7 @@ Shift + wheel changes thumbnail size. Open a file to switch to Viewer, drag the 
 
 ## Organize and compress
 
-- **Tag files** with T, or assign favorite tags to number keys in Settings.
+- **Tag files** with T, pick recent tags, or press Tab to complete a suggested name. Open **Tagged** to check multiple tags and see files that have all of them. Search with `#road trip` to match tag text only.
 - **Review duplicates** with previews, selection rules and protected reference folders.
 - **Delete from Viewer** with Delete, then Enter. Esc cancels. The next file opens in the current order, or the preceding file at the end of the list.
 - **Choose audio and subtitles** per video. MKV keeps selected tracks and can embed matching subtitle files from the same folder.

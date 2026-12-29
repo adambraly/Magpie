@@ -90,8 +90,17 @@ public partial class Shell {
         Actions.Children.Add(IconBtn("\uE712","Details and more",DetailsMenu));
         Chips.Children.Clear();
         foreach(var tag in a.Data.Tags){
-            var t=Btn(tag+"   ×",()=>{a.Data.Tags.Remove(tag);db.Put(a);DrawNav();Filter();},"\uE8EC","","Remove this tag");
-            t.SetResourceReference(BackgroundProperty,"Tint");t.SetResourceReference(ForegroundProperty,"Accent");t.BorderThickness=new(0);t.MinHeight=25;t.FontSize=12;t.Padding=new(9,2,9,2);Chips.Children.Add(t);
+            var line=new DockPanel{LastChildFill=true};
+            var remove=Btn("×",()=>ApplyTags([a],[tag],true),"","Flat","Remove tag “"+tag+"”");
+            System.Windows.Automation.AutomationProperties.SetName(remove,"Remove tag "+tag);
+            remove.Width=22;remove.Height=remove.MinHeight=22;remove.Margin=new(5,1,2,1);
+            remove.FontSize=15;remove.Padding=new(0);remove.SetResourceReference(ForegroundProperty,"Accent");
+            DockPanel.SetDock(remove,Dock.Right);line.Children.Add(remove);
+            var icon=Symbol("\uE8EC","Accent");icon.Margin=new(8,0,7,0);line.Children.Add(icon);
+            var title=Label(tag,12,"Accent",true);title.MaxWidth=210;title.ToolTip=tag;line.Children.Add(title);
+            var chip=new Border{Child=line,CornerRadius=new(7),Margin=new(3,2,3,2),MinHeight=25};
+            chip.SetResourceReference(Border.BackgroundProperty,"Tint");
+            Chips.Children.Add(chip);
         }
         var add=Btn("Add tag",()=>TagFiles([a]),"\uE710","Flat","Add tags  ·  T");add.MinHeight=25;add.FontSize=12;add.Padding=new(6,2,6,2);add.SetResourceReference(ForegroundProperty,"Muted");Chips.Children.Add(add);
         FitStrip(true);
@@ -174,6 +183,7 @@ public partial class Shell {
         if(!busy&&grid&&PageTotal>1&&Keyboard.Modifiers==ModifierKeys.Control&&e.Key==Key.G){
             e.Handled=true;PageNumber.Focus();PageNumber.SelectAll();return;
         }
+        if(TagList.IsKeyboardFocusWithin&&e.Key is Key.Space or Key.Up or Key.Down or Key.PageDown or Key.PageUp)return;
         if(busy||Keyboard.FocusedElement is TextBox||Keyboard.FocusedElement is ComboBox {IsDropDownOpen:true})return;
         if(RailGrip.IsKeyboardFocusWithin&&e.Key is Key.Left or Key.Right)return;
         if(grid&&e.Key is Key.PageUp or Key.PageDown){GoPage(page+(e.Key==Key.PageUp?-1:1));e.Handled=true;return;}
@@ -199,8 +209,7 @@ public partial class Shell {
             default:
                 int i=e.Key-Key.D1;if(i<0||i>=cfg.Quick.Count)return;
                 var name=cfg.Quick[i];if(string.IsNullOrWhiteSpace(name))return;
-                if(current.Data.Tags.RemoveAll(t=>CI.Equals(t,name))==0)current.Data.Tags.Add(name);
-                db.Put(current);DrawNav();Filter();break;
+                ApplyTags([current],[name],current.Data.Tags.Contains(name,CI));break;
         }
         e.Handled=true;
     }

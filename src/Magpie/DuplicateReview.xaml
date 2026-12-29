@@ -154,7 +154,7 @@
      <Button x:Name="Largest" Style="{StaticResource QuietAction}" Content="Select largest" Padding="10,6" ToolTip="Replace the visible checks with the largest extra copies. Every identical set keeps at least one file."/>
      <Button x:Name="Smallest" Style="{StaticResource QuietAction}" Content="Select smallest" Padding="10,6" ToolTip="Replace the visible checks with the smallest extra copies. Every identical set keeps at least one file."/>
      <Border Background="{DynamicResource Edge}" Width="1" Height="22" Margin="10,0"/>
-     <ComboBox x:Name="Rules" Width="180" MaxDropDownHeight="460" AutomationProperties.Name="More selection rules" ToolTip="Select by date, path or favorites across the shown results"/>
+     <ComboBox x:Name="Rules" Width="180" MaxDropDownHeight="460" AutomationProperties.Name="More selection rules" ToolTip="Select by file size, date, path or favorites across the shown results"/>
     </StackPanel>
    </DockPanel>
   </Border>

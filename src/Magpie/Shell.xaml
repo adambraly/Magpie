@@ -19,12 +19,66 @@
       <TextBlock Text="FOLDERS" Style="{StaticResource Overline}" Foreground="{DynamicResource Muted}"/>
      </DockPanel>
     </Border>
-    <ScrollViewer Grid.Row="2" x:Name="NavScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Folders, smart folders and tags">
+    <ScrollViewer Grid.Row="2" x:Name="NavScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Folders and smart folders">
      <StackPanel>
       <StackPanel x:Name="Nav"/>
       <StackPanel x:Name="CollectionsNav"/>
      </StackPanel>
     </ScrollViewer>
+    <Border Grid.Row="2" x:Name="TagPanel" Visibility="Collapsed" BorderBrush="{DynamicResource Edge}" BorderThickness="0,1,0,0" Margin="3,9,2,0">
+     <DockPanel LastChildFill="True">
+      <DockPanel DockPanel.Dock="Top" Margin="6,3,0,3">
+       <Button x:Name="ShowFolders" DockPanel.Dock="Right" Content="← Folders" Style="{StaticResource Flat}" MinHeight="26" FontSize="12" Padding="6,2" Margin="0" ToolTip="Return to all media and show folders"/>
+       <TextBlock x:Name="TagsHeading" Text="TAGS" Style="{StaticResource Overline}"/>
+      </DockPanel>
+      <Grid DockPanel.Dock="Top" Margin="2,0,2,5">
+       <TextBox x:Name="TagFind" Padding="9,4,27,4" FontSize="13" AutomationProperties.Name="Find a tag" ToolTip="Filter this list without changing the selected tags"/>
+       <TextBlock x:Name="TagFindHint" Text="Find a tag" Margin="10,0,26,0" IsHitTestVisible="False" Style="{StaticResource Note}"/>
+       <Button x:Name="ClearTagFind" Visibility="Collapsed" Content="×" HorizontalAlignment="Right" Style="{StaticResource Flat}" Padding="0" Width="23" MinHeight="24" FontSize="16" Margin="2" ToolTip="Show all tag names" AutomationProperties.Name="Clear tag search"/>
+      </Grid>
+      <ComboBox DockPanel.Dock="Top" x:Name="TagOrder" Margin="2,0" FontSize="13" AutomationProperties.Name="Sort tags" ToolTip="Sort tag names or the number of files tagged across your library"/>
+      <DockPanel DockPanel.Dock="Top" Margin="6,3,0,4">
+       <Button x:Name="ClearTags" DockPanel.Dock="Right" Content="Clear" Style="{StaticResource Flat}" FontSize="12" Padding="6,2" MinHeight="25" Margin="0" ToolTip="Clear selected tags" AutomationProperties.Name="Clear selected tags"/>
+       <TextBlock x:Name="MatchLabel" Style="{StaticResource Note}" FontSize="12" ToolTip="Files must have every selected tag"/>
+      </DockPanel>
+      <Grid>
+       <ListBox x:Name="TagList" Background="Transparent" BorderThickness="0" SelectionMode="Multiple"
+          ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
+          VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+          AutomationProperties.Name="Filter by tags" HorizontalContentAlignment="Stretch">
+        <ListBox.ItemContainerStyle>
+         <Style TargetType="ListBoxItem">
+          <Setter Property="Cursor" Value="Hand"/>
+          <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+          <Setter Property="Template">
+           <Setter.Value>
+            <ControlTemplate TargetType="ListBoxItem">
+             <Border x:Name="Row" Margin="0,1" Padding="5,5,8,5" BorderThickness="1" BorderBrush="Transparent" CornerRadius="7" Background="Transparent" ToolTip="{Binding Name}">
+              <DockPanel IsHitTestVisible="False">
+               <CheckBox Focusable="False" IsChecked="{TemplateBinding IsSelected}" Margin="0"/>
+               <TextBlock DockPanel.Dock="Right" Text="{Binding Total}" Style="{StaticResource Note}" Margin="7,0,0,0" FontSize="12"/>
+               <TextBlock x:Name="TagName" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource Ink}"/>
+              </DockPanel>
+             </Border>
+             <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
+              <Trigger Property="IsSelected" Value="True">
+               <Setter TargetName="Row" Property="Background" Value="{DynamicResource Tint}"/>
+               <Setter TargetName="TagName" Property="Foreground" Value="{DynamicResource Accent}"/>
+               <Setter TargetName="TagName" Property="FontWeight" Value="SemiBold"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+             </ControlTemplate.Triggers>
+            </ControlTemplate>
+           </Setter.Value>
+          </Setter>
+         </Style>
+        </ListBox.ItemContainerStyle>
+       </ListBox>
+       <TextBlock x:Name="TagsEmpty" Style="{StaticResource CaptionText}" VerticalAlignment="Top" Margin="6,5" Visibility="Collapsed"/>
+      </Grid>
+     </DockPanel>
+    </Border>
     <StackPanel Grid.Row="3" x:Name="RailTools" Margin="0,10,0,12">
      <Border BorderBrush="{DynamicResource Edge}" BorderThickness="0,1,0,0" Margin="6,0,6,8"/>
      <Button x:Name="Jobs" Style="{StaticResource Navigation}" MinHeight="{DynamicResource ShortcutHeight}" HorizontalContentAlignment="Left"/>
@@ -55,10 +109,10 @@
      <TextBlock x:Name="Summary" Style="{StaticResource Note}" FontSize="12" Margin="0,2,0,0"/>
     </StackPanel>
     <Grid Grid.Column="1" Margin="0,0,8,0">
-     <TextBox x:Name="FindBox" Padding="34,5,32,5" Height="36" ToolTip="Search names, paths, #tags, .webm, &gt;50 (MB), -exclude   ·   Ctrl+F" AutomationProperties.Name="Search files or tags"/>
+     <TextBox x:Name="FindBox" Padding="34,5,32,5" Height="36" ToolTip="Search names, paths and tags   ·   Ctrl+F&#10;#road trip   ·   Search tags only, including partial matches&#10;#&quot;road trip&quot;   ·   Match the entire tag&#10;Combine filters like #travel .webm &gt;50 -#reviewed" AutomationProperties.Name="Search files or tags" AutomationProperties.HelpText="Use # before a tag to search tags only."/>
      <Path Data="M12 6.75 A5.25 5.25 0 1 1 1.5 6.75 A5.25 5.25 0 1 1 12 6.75 M10.7 10.7 L15 15" IsHitTestVisible="False" Stroke="{DynamicResource Muted}" StrokeThickness="1.5" StrokeEndLineCap="Round" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="11,0"/>
      <Grid x:Name="Hint" IsHitTestVisible="False" Margin="34,0,8,0">
-      <TextBlock x:Name="SearchLabel" Style="{StaticResource Note}" Text="Search files or tags" FontSize="13"/>
+      <TextBlock x:Name="SearchLabel" Style="{StaticResource Note}" Text="Search files or tags   ·   # for tags only" FontSize="13"/>
       <Border x:Name="SearchKey" HorizontalAlignment="Right" VerticalAlignment="Center" CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource Edge}" Padding="5,1">
        <TextBlock Text="Ctrl F" FontSize="11" Foreground="{DynamicResource Muted}"/>
       </Border>

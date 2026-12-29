@@ -23,6 +23,7 @@ File.WriteAllBytes(Path.Combine(oldProfile,"catalog.sqlite"),[]);
 Check(ProfileFolder(profiles)==oldProfile,"existing catalog stays in place on upgrade");
 Check(IsInternalFile(".magpie-new.mp4")&&IsInternalFile(".shelf-old.mp4")&&!IsInternalFile("photo.jpg"),"both generations of temporary files stay out of the index");
 var token=CancellationToken.None;
+TagChecks.Run(Check);
 await EncodeChecks.Run(scratch,Check,args);
 {
     var order=new BrowseOrder();
@@ -169,6 +170,29 @@ var refs=await DuplicateScanner.Scan(original.Files,rules with{Reference=Path.Co
 var onlyExtras=new CopySelection(refs).Sets;
 CopySelection.Apply(onlyExtras,CopyRule.Extras);
 Check(onlyExtras.Sum(x=>x.Count)==2,"only outside copies marked in reference mode");
+{
+    // A 100-byte file has the most reclaimable space, but two other files tie for largest.
+    CopyList Copies(string name,long bytes,int count)=>new(new MatchSet(Enumerable.Range(1,count)
+        .Select(i=>new Asset{FileName=Path.Combine(root,$"{name}-{i}.jpg"),Bytes=bytes,Stamp=i}).ToList(),0));
+    var bigA=Copies("bigA",121,3);var bigB=Copies("bigB",121,2);
+    var mid=Copies("mid",100,6);var smallA=Copies("smallA",25,2);var smallB=Copies("smallB",25,4);
+    List<CopyList> visible=[mid,smallB,bigA,smallA,bigB];
+    CopySelection.Apply(visible,CopyRule.AllLargest,1);
+    Check(bigA.Count==2&&bigB.Count==1&&visible.Sum(g=>g.Count)==3,"all largest includes every tie by file size, ignoring the count box");
+    Check(visible.All(g=>!g.Rows.Last().Marked),"all largest keeps the newest copy in each set");
+    CopySelection.Apply(visible,CopyRule.AllSmallest,1);
+    Check(smallA.Count==1&&smallB.Count==3&&visible.Sum(g=>g.Count)==4,"all smallest replaces visible checks and includes every tie");
+    CopySelection.Apply([bigA,mid],CopyRule.AllSmallest);
+    Check(bigA.Count==0&&mid.Count==5&&smallB.Count==3,"size rules use filtered results and leave hidden checks alone");
+    CopySelection.Apply([smallA,smallB],CopyRule.Clear);
+    CopySelection.Apply([smallA,smallB],CopyRule.AllLargest);
+    Check(smallA.Count==1&&smallB.Count==3,"same size results select all extras and retain one per file");
+    CopySelection.Apply([],CopyRule.AllSmallest);
+    CopySelection.Apply([],CopyRule.AllLargest);
+    CopySelection.Apply(onlyExtras,CopyRule.AllLargest);
+    Check(onlyExtras.Single(g=>g.Match.Each==121).Count==1&&onlyExtras.Sum(g=>g.Count)==1,
+        "all largest keeps both protected reference copies and checks the outside copy");
+}
 var favorite=large.Rows[0];favorite.File!.Data.Favorite=true;
 large.Apply(CopyRule.KeepFavorites);
 Check(!favorite.Marked&&large.Count==2,"favorite protected");

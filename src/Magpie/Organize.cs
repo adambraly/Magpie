@@ -66,30 +66,26 @@ public partial class Shell {
         if(name==null)return;
         if(cfg.Saved.Any(x=>CI.Equals(x.Title,name))&&!Confirm("Update this smart folder?"))return;
         cfg.Saved.RemoveAll(x=>CI.Equals(x.Title,name));
-        cfg.Saved.Add(new(name,scope,FindBox.Text,Type.Text,Deep.IsChecked==true,Sort.Text));db.Save();DrawNav();
+        cfg.Saved.Add(new(name,scope,FindBox.Text,Type.Text,Deep.IsChecked==true,Sort.Text,scope=="tagged"?requiredTags.ToArray():null));db.Save();DrawNav();
     }
-    static List<string> SplitTags(string text)=>text.Split([',',';'],StringSplitOptions.TrimEntries|StringSplitOptions.RemoveEmptyEntries).Select(s=>s.TrimStart('#').Trim()).Where(t=>t.Length>0).Distinct(CI).ToList();
     void TagFiles(List<Asset> list){
         if(list.Count==0)return;
-        var dlg=new Sheet(this,"Tag "+(list.Count==1?list[0].Name:list.Count+" files"));
-        dlg.Section("Tags",true);
-        dlg.Text("Enter tags separated by commas or pick existing tags.");
-        var field=dlg.Input("","",600);var bar=dlg.Add(new WrapPanel());
-        foreach(var name in library.SelectMany(a=>a.Data.Tags).Distinct(CI).Order(CI).Take(90)){
-            bar.Children.Add(Btn(name,()=>{var tags=SplitTags(field.Text);if(!tags.Contains(name,CI))tags.Add(name);else tags.RemoveAll(x=>CI.Equals(x,name));field.Text=string.Join(", ",tags);}));
-        }
-        var remove=dlg.Check("Remove these tags instead");dlg.OK("Apply",()=>SplitTags(field.Text).Count>0);
-        dlg.Loaded+=(_,_)=>field.Focus();
-        if(dlg.ShowDialog()!=true)return;
-        ApplyTags(list,SplitTags(field.Text),remove.IsChecked==true);
+        var dlg=new Sheet(this,"Tag "+(list.Count==1?list[0].Name:list.Count.ToString("N0")+" files"),560);
+        var editor=dlg.Add(new TagEditor(tagCatalog,cfg.RecentTags,list));
+        dlg.OK("Apply",()=>editor.Tags.Count>0);
+        dlg.Loaded+=(_,_)=>editor.Field.Focus();
+        if(dlg.ShowDialog()==true)ApplyTags(list,editor.Tags,editor.Remove.IsChecked==true);
     }
     void ApplyTags(List<Asset> list,List<string> tags,bool remove){
-        db.Atomic(()=>{foreach(var file in list){
-            if(remove)file.Data.Tags.RemoveAll(t=>tags.Contains(t,CI));
-            else foreach(var t in tags)if(!file.Data.Tags.Contains(t,CI))file.Data.Tags.Add(t);
-            db.Put(file);
-        }});
-        DrawNav();Filter(null,true);Note("Updated tags on "+list.Count+" files.");
+        db.Atomic(()=>{
+            foreach(var file in list){
+                if(remove)file.Data.Tags.RemoveAll(t=>tags.Contains(t,CI));
+                else foreach(var t in tags)if(!file.Data.Tags.Contains(t,CI))file.Data.Tags.Add(t);
+                db.Put(file);
+            }
+            if(!remove){TagEntry.Remember(cfg,tags);db.Save();}
+        });
+        DrawNav();Filter(null,true);Note($"Updated tags on {list.Count:N0} {(list.Count==1?"file":"files")}.");
     }
     void Explore(string path){
         var psi=new ProcessStartInfo("explorer.exe"){UseShellExecute=false};
@@ -240,7 +236,7 @@ public partial class Shell {
         Keys("Add a folder","Ctrl + O");Keys("Search","Ctrl + F");Keys("Refresh library","F5");
         Keys("Change page","Page Up / Page Down");Keys("Jump to a page","Ctrl + G");Keys("Resize thumbnails","Shift + wheel");
         Keys("Exit fullscreen or return to Gallery","Esc");
-        d.Text("Search examples    #travel .webm >50   or   -#review is:favorite");
+        d.Text("Search names and tags with plain text. Use #road trip for tags only or #\"road trip\" for an exact tag. Combine filters like #travel .webm >50.");
         d.Section("Organize");
         Keys("Select all","Ctrl + A");Keys("Favorite","F");Keys("Edit tags","T");Keys("Toggle a quick tag","1–9");
         Keys("Move or copy","M");Keys("Undo last move","Ctrl + Z");Keys("Review files for deletion","Delete");Keys("Make smaller","C");

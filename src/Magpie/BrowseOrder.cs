@@ -9,6 +9,8 @@ internal sealed class BrowseOrder {
             "Newest"=>files.OrderByDescending(a=>a.Stamp),"Oldest"=>files.OrderBy(a=>a.Stamp),
             "Largest"=>files.OrderByDescending(a=>a.Bytes),"Smallest"=>files.OrderBy(a=>a.Bytes),
             "Folder"=>files.OrderBy(a=>a.FileName,CI),
+            "Most tags"=>files.OrderByDescending(a=>a.Data.Tags.Count).ThenBy(a=>a.Name,CI),
+            "Fewest tags"=>files.OrderBy(a=>a.Data.Tags.Count).ThenBy(a=>a.Name,CI),
             "Shuffle"=>files.OrderBy(a=>HashCode.Combine(shuffleSeed,CI.GetHashCode(a.FileName))),
             _=>files.OrderBy(a=>a.Name,CI)}).ToList();
     }

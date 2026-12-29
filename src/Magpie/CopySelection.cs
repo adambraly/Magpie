@@ -4,7 +4,7 @@ using System.IO.Enumeration;
 namespace Magpie;
 
 internal enum CopyRule {
-    Extras,KeepNewest,KeepOldest,Newest,Oldest,ShortPath,LongPath,KeepFavorites,Smallest,Largest,Match,Unmatch,Reverse,Clear
+    Extras,KeepNewest,KeepOldest,Newest,Oldest,ShortPath,LongPath,KeepFavorites,Smallest,Largest,AllSmallest,AllLargest,Match,Unmatch,Reverse,Clear
 }
 
 // Highlight is owned by the list. Only Marked files are candidates for deletion.
@@ -95,6 +95,13 @@ internal sealed class CopySelection {
         }).ToList();
     }
     public static void Apply(List<CopyList> sets,CopyRule rule,int limit=int.MaxValue,string pattern=""){
+        if(rule is CopyRule.AllLargest or CopyRule.AllSmallest){
+            if(sets.Count==0)return;
+            // Exact copies share a size. Include every set tied by file size, regardless of copy count.
+            long size=rule==CopyRule.AllLargest?sets.Max(s=>s.Match.Each):sets.Min(s=>s.Match.Each);
+            foreach(var set in sets)set.Apply(set.Match.Each==size?CopyRule.Extras:CopyRule.Clear);
+            return;
+        }
         IEnumerable<CopyList> ordered=rule switch{
             CopyRule.Smallest=>sets.OrderBy(s=>s.Match.Each),
             CopyRule.Largest=>sets.OrderByDescending(s=>s.Match.Each),
