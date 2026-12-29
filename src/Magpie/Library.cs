@@ -175,7 +175,14 @@ public sealed class Library:IDisposable {
     public void Forget(string path){Run($"DELETE FROM {table} WHERE k=?",path);Metadata.Remove(path);}
     public void Attach(Asset a){if(Metadata.TryGetValue(a.FileName,out var info))a.Data=info;}
     public void Relocate(string from,string to,Info data,bool copy) {
-        Atomic(()=>{Put(to,copy?data.Copy():data);if(!copy)Forget(from);Save();});
+        // The catalog is case-insensitive. Remove the old key first even for a casing-only rename.
+        var info=copy?data.Copy():data;
+        Atomic(()=>{
+            if(!copy)Run($"DELETE FROM {table} WHERE k=?",from);
+            Write(to,info);Save();
+        });
+        if(!copy)Metadata.Remove(from);
+        Metadata[to]=info;
     }
     public void Dispose(){if(db!=0){sqlite3_close(db);db=0;}}
 }

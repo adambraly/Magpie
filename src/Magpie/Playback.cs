@@ -92,7 +92,16 @@ public sealed class Player:IDisposable {
     }
     public int State=>libvlc_media_player_get_state(p);
     public bool Active {get;private set;}
-    public long Time {get=>Math.Max(0,libvlc_media_player_get_time(p));set=>libvlc_media_player_set_time(p,Math.Max(0,value));}
+    // VLC can report zero until the first clock update, indefinitely when opened paused.
+    long initialTime;
+    public long Time {
+        get{
+            long time=libvlc_media_player_get_time(p);
+            if(time<=0)return initialTime;
+            initialTime=0;return time;
+        }
+        set{initialTime=0;libvlc_media_player_set_time(p,Math.Max(0,value));}
+    }
     public long Length=>Math.Max(0,libvlc_media_player_get_length(p));
     public void Start(string path,IntPtr hwnd,long ms,int volume,bool paused) {
         Stop();
@@ -107,10 +116,10 @@ public sealed class Player:IDisposable {
         libvlc_media_player_set_media(p,m);libvlc_media_release(m);
         libvlc_media_player_set_hwnd(p,hwnd);Volume(volume);
         if(libvlc_media_player_play(p)!=0)throw new IOException("VLC could not start playback.");
-        Active=true;
+        initialTime=Math.Max(0,ms);Active=true;
     }
     public void Pause()=>libvlc_media_player_pause(p);
-    public void Stop(){if(Active){libvlc_media_player_stop(p);Active=false;}}
+    public void Stop(){initialTime=0;if(Active){libvlc_media_player_stop(p);Active=false;}}
     public void Rate(float n)=>libvlc_media_player_set_rate(p,n);
     public void Volume(int n)=>libvlc_audio_set_volume(p,n);
     public void Step()=>libvlc_media_player_next_frame(p);

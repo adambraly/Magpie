@@ -1,10 +1,12 @@
-# Magpie 1.9.5
+# Magpie 1.9.6
 
 Download the Windows x64 ZIP and extract the entire folder before opening **Magpie.exe**. Keep the **ffmpeg**, **libvlc** and **webp** folders alongside it. If an older version is open, let its encoding queue finish before closing it. Magpie reuses the existing catalog, tags, saved folders, recovery records and settings. A custom display name stays in place. To restore the default, clear **Settings → Appearance → App name** and save.
 
 For a new library, choose **Add a folder** or drag one onto the window. Magpie includes subfolders and reads files in place.
 
 The app name and icon appear in the Windows title bar. The sidebar starts with **Library**. **Add** and the paste button stay beside **Folders** as you scroll. **Library tools** shows how much space each file type uses and provides access to recovery and keyboard shortcuts.
+
+Use **← Folders** to return to where you left off after browsing Tagged, Favorites or another library shortcut. During this session Magpie remembers the open folder, search, sort order, filters, gallery page or viewed file, thumbnail strip position, and playback position for an open video. Clicking the same folder in the tree also returns you to that spot. Opening a different folder starts a new visit.
 
 ## Settings
 
@@ -108,7 +110,9 @@ A drop uses the existing folder tree. In **Move / copy**, destinations under a l
 
 Choose **Select** to work in batches. **Select all** includes every match across pages. **Move / copy** lets you choose or create a destination, separate file types into folders, and optionally rename the group. Review the preview before confirming. Name collisions receive a numbered suffix.
 
-**Ctrl+Z** attempts to reverse the last move. It skips conflicting destinations and files whose size or modification time has changed. Copies and tag changes are outside move undo. Moving files with this app keeps their metadata together. External moves or renames can break the path association.
+In **Viewer**, click the file name under the player or press **F2** to rename the current file. Press **Enter** or click the checkmark to save. **Esc** cancels the edit. The extension stays the same. Magpie keeps the file in its folder, preserves its tags and favorites, and refuses to overwrite an existing name. Separate subtitle files keep their original names.
+
+**Ctrl+Z** attempts to reverse the last move or rename. It skips conflicting destinations and files whose size or modification time has changed. Copies and tag changes are outside move undo. Moving files with this app keeps their metadata together. External moves or renames can break the path association.
 
 ## Delete and recover files
 
@@ -193,7 +197,8 @@ Encoding can lose detail or change color, audio and metadata. Check playback and
 | Shift or Ctrl + mouse wheel over Gallery | Enlarge thumbnails by scrolling up or shrink them by scrolling down |
 | Up / Down / Home with the strip handle focused | Add a row / remove a row / reset the strip |
 | F / T / 1–9 | Favorite / tag / toggle a quick tag |
-| Ctrl+A / M / Ctrl+Z | Select all / move or copy the current file / undo the last move |
+| F2 | Rename the current file in Viewer |
+| Ctrl+A / M / Ctrl+Z | Select all / move or copy the current file / undo the last move or rename |
 | Delete | Open the confirmation to move files to Recently deleted |
 | Enter / Esc in the single-file Viewer confirmation | Confirm the move / cancel |
 | S / R | Slideshow / rotate a photo |

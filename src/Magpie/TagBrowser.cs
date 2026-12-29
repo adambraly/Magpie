@@ -30,7 +30,7 @@ public partial class Shell {
         MatchAnyTags.Checked+=ChangeMatch;
         TagFind.TextChanged+=(_,_)=>RefreshTags();
         ClearTagFind.Click+=(_,_)=>{TagFind.Clear();TagFind.Focus();};
-        ShowFolders.Click+=(_,_)=>{FolderMode.IsChecked=true;Browse("all",true);};
+        ShowFolders.Click+=(_,_)=>ReturnToFolders();
         ClearTags.Click+=(_,_)=>{
             requiredTags.Clear();
             RefreshTags();Filter(fromTop:true);

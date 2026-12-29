@@ -38,6 +38,19 @@ internal static class FolderMoveChecks {
         check(new FolderMove(b,view,selected,true).To(dst).Single()==b,"unselected gallery tile moves alone");
         var single=new FolderMove(b,view,selected,false);
         check(single.To(dst).Single()==b&&single.CountFor(src)==0,"strip moves the dragged file and rejects same-folder drops");
+        var rename=Write(src,"Old.Name.PNG","rename fixture");
+        check(FileTransfer.RenameTarget(rename,"Demo.png")==Path.Combine(src,"Demo.PNG")&&
+            FileTransfer.RenameTarget(rename,"New.Name")==Path.Combine(src,"New.Name.PNG"),"viewer rename keeps original extension exactly once");
+        foreach(string bad in new[]{"", "..","../path","a\\b","C:else","aux","COM1.recording",".magpie-hidden","name.",new string('x',253)}){
+            try{FileTransfer.RenameTarget(rename,bad);check(false,"unsafe filename accepted");}
+            catch(ArgumentException){check(true,"reject invalid or reserved rename");}
+        }
+        try{FileTransfer.Run(rename,a.FileName,false,false,false,rename:true);check(false,"must reject a duplicate name");}
+        catch(IOException){check(File.ReadAllText(a.FileName)=="original"&&File.Exists(rename.FileName),"viewer rename never overwrites or auto-numbers a conflict");}
+        string renamed=FileTransfer.RenameTarget(rename,"New.Name");
+        FileTransfer.Run(rename,renamed,false,false,false,rename:true);
+        check(File.ReadAllText(renamed)=="rename fixture"&&!File.Exists(rename.FileName),"viewer rename changes only the name");
+        File.Delete(renamed);
         var original=Walk([root],default);
         var moved=FileTransfer.Run(a,existing.FileName,false,false,true);
         check(moved.Path==Path.Combine(dst,"same (2).png")&&File.ReadAllText(existing.FileName)=="existing"&&

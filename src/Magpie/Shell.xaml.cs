@@ -5,7 +5,7 @@ public partial class Shell:Window {
     readonly Library db=new();
     Options cfg=>db.Settings;
     List<Asset> library=[],view=[];
-    readonly BrowseOrder browseOrder=new();
+    BrowseOrder browseOrder=new();
     List<string> dirs=[];
     readonly HashSet<string> selected=new(CI),expanded=new(CI);
     HashSet<string>? duplicates;
@@ -166,7 +166,7 @@ public partial class Shell:Window {
         foreach(string path in paths){
             if(LibraryFolders.Add(cfg.Roots,path))added.Add(path);
         }
-        db.Save();scope="all";hold=true;FindBox.Clear();Type.SelectedIndex=0;hold=false;search.Stop();
+        db.Save();folderPlace=null;scope="all";hold=true;FindBox.Clear();Type.SelectedIndex=0;hold=false;search.Stop();
         if(fullReading){await Rescan(focus);return;}
         if(added.Count>0){
             Note("Reading added folders…");
@@ -282,6 +282,9 @@ public partial class Shell:Window {
     }
     void DrawFolders(){
         Nav.Children.Clear();
+        FolderMode.Content=folderPlace==null?"Folders":"← Folders";
+        FolderMode.ToolTip=folderPlace==null?"Library folders and their subfolders. Drop media on a folder to move it.":
+            $"Return to {folderPlace.Filters.Title} where you left off";
         bool recent=RecentMode.IsChecked==true;
         CollectionsNav.Visibility=Vis(!recent&&draggingMedia==null);
         void Folder(string path,int depth){
@@ -334,7 +337,7 @@ public partial class Shell:Window {
             HeaderLabel("Smart folders");
             foreach(var saved in cfg.Saved){
                 var btn=NavItem(CollectionsNav,"saved:"+saved.Title,saved.Title,"\uE71C",run:()=>{
-                    hold=true;scope=saved.Scope;RestoreTags(saved);FindBox.Text=saved.Query;Sort.SelectedItem=saved.Order;Type.SelectedItem=saved.Kind;Deep.IsChecked=saved.Recursive;hold=false;
+                    RememberFolder();ApplySearch(saved);
                     Filter(fromTop:true);DrawNav();Heading.Text=saved.Title;
                 });
                 Menu(btn,"Remove smart folder",()=>{cfg.Saved.Remove(saved);db.Save();DrawNav();});
@@ -342,13 +345,20 @@ public partial class Shell:Window {
         }
     }
     void Browse(string key,bool reset=false){
-        if(key.StartsWith("dir:")){LibraryFolders.Remember(cfg,key[4..]);db.Save();}
+        if(!reset&&folderPlace!=null&&CI.Equals(key,folderPlace.Filters.Scope)){
+            ReturnToFolders();return;
+        }
+        bool openingFolder=key.StartsWith("dir:");
+        bool fromTop=key=="tagged"||((openingFolder||key=="all")&&scope!="all"&&!scope.StartsWith("dir:"));
+        if(openingFolder){
+            folderPlace=null;LibraryFolders.Remember(cfg,key[4..]);db.Save();
+        }else if(scope!=key)RememberFolder();
         if(key=="tagged")SetTagMatch(cfg.MatchAnyTag);
         scope=key;hold=true;requiredTags.Clear();TagFind.Clear();FindBox.Clear();if(reset)Type.SelectedIndex=0;hold=false;search.Stop();
-        selected.Clear();DrawNav();Filter(fromTop:key=="tagged");
+        selected.Clear();DrawNav();Filter(fromTop:fromTop);
     }
     string ScopeName=>scope switch{"star"=>"Favorites","tagged"=>requiredTags.Count==0?"Tagged":string.Join(MatchAnyTag?" or ":" + ",requiredTags),"none"=>"Untagged","resume"=>"Continue watching","dupes"=>"Exact duplicates",_ when scope.StartsWith("tag:")=>scope[4..],_ when scope.StartsWith("dir:")=>new DirectoryInfo(scope[4..]).Name,_=>"All media"};
-    void Filter(string? focus=null,bool preserve=false,bool fromTop=false){
+    void Filter(string? focus=null,bool preserve=false,bool fromTop=false,FolderPlace? restore=null,VideoPosition? playback=null){
         if(closing)return;
         string media=Type.SelectedItem as string??"All types";
         var query=new MediaSearch(FindBox.Text);
@@ -369,13 +379,18 @@ public partial class Shell:Window {
         Summary.Text=$"{view.Count:N0} {(view.Count==1?"item":"items")}    ·    {Util.Size(view.Sum(a=>a.Bytes))}";
         Summary.ToolTip=scope.StartsWith("dir:")?scope[4..]:$"{Summary.Text}   ·   {dirs.Count:N0} folders in library";
         if(!preserve)selected.Clear();else if(selected.Count>0)selected.IntersectWith(view.Select(a=>a.FileName));
-        var target=fromTop?null:focus??current?.FileName??(preserve&&grid?gridAnchor:null);
-        int n=BrowseOrder.Locate(view,target,previous,index,preserve&&!grid);
-        index=n<0?0:n;
-        if(!preserve||focus!=null||n>=0)page=index/PageSize;
-        if(grid&&n<0)gridAnchor=null;
+        if(restore!=null){
+            index=restore.Cursor.Resolve(view);page=index/PageSize;
+            gridAnchor=grid&&restore.Highlight&&view.Count!=0?view[index].FileName:null;
+        }else{
+            var target=fromTop?null:focus??current?.FileName??(preserve&&grid?gridAnchor:null);
+            int n=BrowseOrder.Locate(view,target,previous,index,preserve&&!grid);
+            index=n<0?0:n;
+            if(!preserve||focus!=null||n>=0)page=index/PageSize;
+            if(grid&&n<0)gridAnchor=null;
+        }
         if(!preserve&&grid)GridScroll.ScrollToTop();
-        ShowView();
+        ShowView(restore?.Playback??playback);
     }
     bool wasGrid;
     void SetLayout(bool gallery,bool select){
@@ -386,7 +401,7 @@ public partial class Shell:Window {
         grid=gallery;multi=select;selected.Clear();ShowView();
         if(returning)RevealGridAnchor();
     }
-    void ShowView(){
+    void ShowView(VideoPosition? playback=null){
         thumbs.Cancel();thumbs=new();
         bool any=view.Count>0;
         Welcome.Visibility=Vis(!any);Watch.Visibility=Vis(any&&!grid);Gallery.Visibility=Vis(any&&grid);
@@ -400,7 +415,7 @@ public partial class Shell:Window {
             "Try a different search, turn on subfolders, or return to all media.";
         Choose.Content=library.Count==0?Caption("\uE710","Add a folder"):"Show all media";
         if(!any||grid){if(fullscreen)Full();sliding=false;StopMedia();current=null;Position.Text="";if(any)DrawGrid();return;}
-        ChooseItem(index);
+        ChooseItem(index,playback:playback);
     }
     List<Asset> Targets()=>multi?view.Where(a=>selected.Contains(a.FileName)).ToList():current==null?[]:[current];
     Button Tile(Asset a,bool big,int idx){

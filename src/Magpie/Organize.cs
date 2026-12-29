@@ -94,6 +94,64 @@ public partial class Shell {
         if(File.Exists(path))psi.ArgumentList.Add("/select,");
         psi.ArgumentList.Add(path);Process.Start(psi);
     }
+    Asset? editingFile;
+    void InitRename(){
+        RenameButton.Click+=(_,_)=>BeginRename();
+        SaveRename.Click+=async(_,_)=>await CommitRename();
+        CancelRename.Click+=(_,_)=>EndRename();
+        RenameInput.PreviewKeyDown+=async(_,e)=>{
+            if(e.Key!=Key.Enter)return;
+            e.Handled=true;
+            if(!e.IsRepeat)await CommitRename();
+        };
+        RenameInput.TextChanged+=(_,_)=>RenameError.Visibility=Visibility.Collapsed;
+        RenamePanel.IsKeyboardFocusWithinChanged+=(_,_)=>{
+            if(!RenamePanel.IsKeyboardFocusWithin)EndRename();
+        };
+    }
+    void BeginRename(){
+        if(busy||fullscreen||grid||current==null)return;
+        if(IsPending(current)){Note("Finish the encode or review the copy before renaming this file.");return;}
+        if(sliding)Slideshow();
+        editingFile=current;
+        RenameInput.Text=Path.GetFileNameWithoutExtension(current.Name);
+        RenameExtension.Text=Path.GetExtension(current.Name);
+        RenameError.Visibility=RenameButton.Visibility=Visibility.Collapsed;
+        RenamePanel.Visibility=Visibility.Visible;
+        RenameInput.Focus();RenameInput.SelectAll();
+    }
+    void EndRename(){
+        if(editingFile==null)return;
+        editingFile=null;
+        RenamePanel.Visibility=Visibility.Collapsed;
+        RenameButton.Visibility=Visibility.Visible;
+    }
+    void RenameProblem(string message){
+        RenameError.Text=message;RenameError.Visibility=Visibility.Visible;
+        RenameInput.Focus();
+    }
+    async Task CommitRename(){
+        if(busy||editingFile is not Asset file)return;
+        if(current?.FileName!=file.FileName){EndRename();return;}
+        if(IsPending(file)){RenameProblem("Finish the pending encode or review first.");return;}
+        string target;
+        try{target=FileTransfer.RenameTarget(file,RenameInput.Text);}
+        catch(ArgumentException ex){RenameProblem(ex.Message);return;}
+        EndRename();
+        if(target!=file.FileName)await TransferFiles([file],[target],false,rename:true);
+    }
+    void FollowRename(string from,string to){
+        if(CI.Equals(cfg.Last,from))cfg.Last=to;
+        if(duplicates?.Remove(from)==true)duplicates.Add(to);
+        if(folderPlace is not { } place)return;
+        string? Update(string? path)=>CI.Equals(path,from)?to:path;
+        BrowsePosition Change(BrowsePosition p)=>p with{Path=Update(p.Path),Next=Update(p.Next)};
+        folderPlace=place with{
+            Cursor=Change(place.Cursor),Strip=Change(place.Strip),
+            Playback=place.Playback is { } pos&&CI.Equals(pos.File,from)?pos with{File=to}:place.Playback,
+            Checked=place.Checked.Select(s=>Update(s)!).ToArray()
+        };
+    }
     async void Manage(List<Asset> list){
         if(busy||list.Count==0)return;
         if(list.Any(IsPending)){Alert("Finish the pending encodes or review them in the queue before moving these files.");return;}
@@ -131,7 +189,9 @@ public partial class Shell {
         }
         await TransferFiles(list,targets,op.SelectedIndex==1);
     }
-    async Task TransferFiles(List<Asset> list,string[] paths,bool copy,bool undo=false,bool existingFolder=false){
+    async Task TransferFiles(List<Asset> list,string[] paths,bool copy,bool undo=false,bool existingFolder=false,bool rename=false){
+        string? focus=null;
+        var playback=rename?VideoHere():null;
         StopForChange(!existingFolder||current==null||list.Any(a=>CI.Equals(a.FileName,current.FileName)));IsEnabled=false;
         var errors=new List<string>();int ok=0;
         bool replaceUndo=!copy&&!undo;
@@ -139,10 +199,10 @@ public partial class Shell {
         try{
             for(int i=0;i<list.Count;i++){
                 var a=list[i];string to=paths[i];
-                if(!copy&&CI.Equals(to,a.FileName))continue;
-                Note($"{(copy?"Copying":"Moving")} {i+1} / {list.Count}   ·   {a.Name}");
+                if(!copy&&(to==a.FileName||(!rename&&CI.Equals(to,a.FileName))))continue;
+                Note(rename?"Renaming "+a.Name+"…":$"{(copy?"Copying":"Moving")} {i+1} / {list.Count}   ·   {a.Name}");
                 try{
-                    var result=await Task.Run(()=>FileTransfer.Run(a,to,copy,undo,existingFolder));
+                    var result=await Task.Run(()=>FileTransfer.Run(a,to,copy,undo,existingFolder,rename));
                     to=result.Path;
                     if(!copy){
                         if(undo)cfg.Undo.RemoveAll(x=>CI.Equals(x.To,a.FileName));
@@ -151,27 +211,49 @@ public partial class Shell {
                             cfg.Undo.Add(new(a.FileName,to,a.Bytes,result.Stamp));
                         }
                     }
-                    if(!undo&&!copy&&Path.GetDirectoryName(to) is string directory&&destinations.Add(directory))
+                    if(rename){
+                        focus=to;FollowRename(a.FileName,to);
+                        if(playback?.File==a.FileName)playback=playback with{File=to};
+                    }
+                    if(!undo&&!copy&&!rename&&Path.GetDirectoryName(to) is string directory&&destinations.Add(directory))
                         LibraryFolders.Remember(cfg,directory);
-                    db.Relocate(a.FileName,to,a.Data,copy);ok++;
                     if(!copy)ChangedPath(a.FileName,true);
                     ChangedPath(to);
+                    db.Relocate(a.FileName,to,a.Data,copy);ok++;
                 }catch(Exception e){errors.Add(a.Name+" — "+e.Message);}
             }
             db.Save();
-        }finally{IsEnabled=true;await FinishChange();}
+        }finally{IsEnabled=true;await FinishChange(focus,playback);}
+        if(rename){
+            if(ok>0)Note("Renamed to "+Path.GetFileName(focus)+(undo?".":". Ctrl+Z to undo."));
+            else{
+                Note("");
+                string message=errors.FirstOrDefault()??"Could not rename the file.";
+                if(!undo&&current?.FileName==list[0].FileName){
+                    BeginRename();
+                    if(editingFile!=null){
+                        RenameInput.Text=Path.GetFileNameWithoutExtension(paths[0]);RenameInput.SelectAll();
+                        RenameProblem(message);return;
+                    }
+                }
+                Alert(message);
+            }
+            return;
+        }
         string where=existingFolder?" to "+Path.GetDirectoryName(paths[0]):"";
         Note($"{ok:N0} {(ok==1?"file":"files")} {(copy?"copied":"moved")}{where}"+(copy||undo||ok==0?".":". Ctrl+Z to undo."));
         if(errors.Count>0)Alert($"{errors.Count} operations could not finish.\n\n"+string.Join("\n",errors.Take(6)));
     }
     async void UndoMove(){
         if(cfg.Undo.Count==0){Note("There are no moves to undo.");return;}
-        var ready=cfg.Undo.Where(t=>File.Exists(t.To)&&!File.Exists(t.From)&&new FileInfo(t.To).Length==t.Bytes&&File.GetLastWriteTimeUtc(t.To).Ticks==t.Stamp).ToList();
+        bool rename=cfg.Undo.Count==1&&CI.Equals(Path.GetDirectoryName(cfg.Undo[0].From),Path.GetDirectoryName(cfg.Undo[0].To));
+        var ready=cfg.Undo.Where(t=>File.Exists(t.To)&&(!File.Exists(t.From)||rename&&CI.Equals(t.To,t.From))&&new FileInfo(t.To).Length==t.Bytes&&File.GetLastWriteTimeUtc(t.To).Ticks==t.Stamp).ToList();
         if(ready.Count==0){Alert("No unchanged files can be restored without conflicts.");return;}
-        if(!Confirm($"Move {ready.Count} of {cfg.Undo.Count} files back to their original folders? Changed or conflicting files will be skipped."))return;
+        if(!Confirm(rename?$"Restore the name “{Path.GetFileName(ready[0].From)}”?":
+            $"Move {ready.Count} of {cfg.Undo.Count} files back to their original folders? Changed or conflicting files will be skipped."))return;
         var files=ready.Select(x=>Asset.Read(x.To)).ToList();foreach(var a in files)db.Attach(a);
         if(files.Any(IsPending)){Alert("Wait for encoding to finish first.");return;}
-        await TransferFiles(files,ready.Select(x=>x.From).ToArray(),false,true);
+        await TransferFiles(files,ready.Select(x=>x.From).ToArray(),false,true,rename:rename);
     }
     void Preferences(){
         var settings=new PreferencesPanel(cfg);
@@ -219,7 +301,10 @@ public partial class Shell {
         d.Section("Explore");
         d.ActionRow("Find identical files","\uE8C8",DetectDuplicates);
         if(lastScan!=null)d.ActionRow("Review last scan","\uE8B3",()=>ReviewDuplicates(lastScan));
-        d.ActionRow("Largest videos","\uE714",()=>{hold=true;Type.SelectedIndex=2;Sort.SelectedIndex=3;hold=false;Browse("all");SetLayout(true,false);});
+        d.ActionRow("Largest videos","\uE714",()=>{
+            RememberFolder();ApplySearch(new Search("Largest videos","all","","Videos",Deep.IsChecked==true,"Largest"));
+            grid=true;multi=false;DrawNav();Filter(fromTop:true);
+        });
         d.Section("Recovery");
         d.ActionRow("Undo last move","\uE7A7",UndoMove);
         d.ActionRow("Recently deleted","\uE74D",()=>ShowOriginals(this,true));
@@ -249,7 +334,7 @@ public partial class Shell {
         d.Text("Search names and tags with plain text. Use #road trip for tags only or #\"road trip\" for an exact tag. Combine filters like #travel .webm >50.");
         d.Section("Organize");
         Keys("Select all","Ctrl + A");Keys("Favorite","F");Keys("Edit tags","T");Keys("Toggle a quick tag","1–9");
-        Keys("Move or copy","M");Keys("Undo last move","Ctrl + Z");Keys("Review files for deletion","Delete");Keys("Make smaller","C");
+        Keys("Rename in Viewer","F2");Keys("Move or copy","M");Keys("Undo last move or rename","Ctrl + Z");Keys("Review files for deletion","Delete");Keys("Make smaller","C");
         d.Section("Viewer");
         Keys("Previous or next file","← / →");Keys("Fullscreen","F11 / Enter");Keys("Play or pause","Space");Keys("Next frame",".");
         Keys("Loop playback","L");Keys("Loop a section","A then B");Keys("Bookmark","K");Keys("Save frame","P");Keys("Slideshow","S");Keys("Rotate","R");

@@ -14,6 +14,7 @@ public partial class Shell {
     WindowState originalState;
     bool IsFilm=>current?.Movie==true;
     void InitPlayer(){
+        InitRename();
         tick.Tick+=(_,_)=>OnTick();tick.Start();
         Seek.PreviewMouseLeftButtonDown+=(_,_)=>seeking=true;
         Seek.AddHandler(Mouse.PreviewMouseUpEvent,new MouseButtonEventHandler((_,_)=>{if(seeking)SeekCurrent();seeking=false;}),true);
@@ -35,13 +36,21 @@ public partial class Shell {
         current.Data.Resume=!ended&&len>10000&&t>2000&&t<len-3000?t:0;db.Put(current);
     }
     void StopMedia(){
+        EndRename();
         animation=null;media.Cancel();Remember();player?.Stop();Film.Visibility=Visibility.Collapsed;Photo.Source=null;
         pointA=pointB=-1;ended=seeking=false;
     }
-    async void ChooseItem(int n,bool force=false){
+    sealed record VideoPosition(string File,long Time,bool Paused);
+    VideoPosition? VideoHere(){
+        if(current?.Movie!=true||player?.Active!=true)return null;
+        int state=player.State;
+        return state is 3 or 4?new(current.FileName,player.Time,state==4):null;
+    }
+    async void ChooseItem(int n,bool force=false,VideoPosition? playback=null){
         if(view.Count==0)return;
         index=(n%view.Count+view.Count)%view.Count;var next=view[index];
-        bool changed=force||current?.FileName!=next.FileName||current?.Stamp!=next.Stamp||current?.Bytes!=next.Bytes;
+        if(playback?.File!=next.FileName)playback=null;
+        bool changed=force||playback!=null||current?.FileName!=next.FileName||current?.Stamp!=next.Stamp||current?.Bytes!=next.Bytes;
         if(changed)StopMedia();current=next;cfg.Last=current.FileName;
         Position.Text=$"{index+1:N0} of {view.Count:N0}";
         if(changed)DrawControls();
@@ -59,7 +68,7 @@ public partial class Shell {
                 Film.UpdateLayout();
                 if(Film.Handle==0)throw new IOException("Video surface unavailable. Try reopening the file.");
                 player??=new Player();
-                player.Start(next.FileName,Film.Handle,next.Data.Resume,cfg.Volume,!cfg.Autoplay&&!sliding);
+                player.Start(next.FileName,Film.Handle,playback?.Time??next.Data.Resume,cfg.Volume,playback?.Paused??(!cfg.Autoplay&&!sliding));
                 player.Rate(1);
             }else if(next.Ext is "gif" or "webp"){
                 MediaError.Text=next.Ext=="gif"?"Loading GIF…":"Loading WebP…";
@@ -79,7 +88,8 @@ public partial class Shell {
     void DrawInfo(){
         if(current==null)return;
         Asset a=current;
-        FileTitle.Text=a.Name;FileTitle.ToolTip=a.FileName;PathLabel.Text=a.Sub+"   ·   "+a.Dir;PathLabel.ToolTip=a.FileName;
+        FileTitle.Text=a.Name;RenameButton.ToolTip=a.FileName+"\nClick to rename  ·  F2";
+        PathLabel.Text=a.Sub+"   ·   "+a.Dir;PathLabel.ToolTip=a.FileName;
         Actions.Children.Clear();
         Button star=IconBtn(a.Data.Favorite?"\uEB52":"\uEB51","Favorite  ·  F",Favorite);
         if(a.Data.Favorite)star.Content=new TextBlock{Text="♥",FontSize=19,Foreground=(Brush)FindResource("HeartTone")};
@@ -179,6 +189,10 @@ public partial class Shell {
     }
     void Favorite(){if(current==null)return;current.Data.Favorite=!current.Data.Favorite;db.Put(current);DrawNav();Filter();}
     void KeyPressed(object sender,KeyEventArgs e){
+        if(editingFile!=null){
+            if(e.Key==Key.Escape){e.Handled=true;EndRename();}
+            return;
+        }
         if(e.Key==Key.Escape){if(!e.IsRepeat)e.Handled=Back();return;}
         if(!busy&&grid&&PageTotal>1&&Keyboard.Modifiers==ModifierKeys.Control&&e.Key==Key.G){
             e.Handled=true;PageNumber.Focus();PageNumber.SelectAll();return;
@@ -196,6 +210,7 @@ public partial class Shell {
         if(e.Key==Key.T&&Targets().Count>0){TagFiles(Targets());e.Handled=true;return;}
         if(current==null||grid)return;
         switch(e.Key){
+            case Key.F2:BeginRename();break;
             case Key.Right:ChooseItem(index+1);break;case Key.Left:ChooseItem(index-1);break;
             case Key.Space:if(IsFilm||animation!=null)TogglePlay();else ChooseItem(index+1);break;
             case Key.F:Favorite();break;case Key.S:Slideshow();break;case Key.R:Rotate();break;

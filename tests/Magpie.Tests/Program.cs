@@ -41,6 +41,10 @@ await EncodeChecks.Run(scratch,Check,args);
                 $"viewer delete keeps position in {mode} at {pos}");
         }
     }
+    var cursor=BrowsePosition.At(folder,65);
+    Check(cursor.Resolve(folder)==65&&cursor.Resolve(folder.Skip(12).ToList())==53,"folder return follows the file across index updates");
+    Check(cursor.Resolve(folder.Where((_,i)=>i>10&&i!=65).ToList())==54,"folder return prefers the next file when the original is gone");
+    Check(BrowsePosition.At(folder,folder.Count-1).Resolve(folder.Take(5).ToList())==4&&cursor.Resolve([])==0,"folder return clamps at the end and handles an empty folder");
     var videoFiles=folder.Where(a=>a.Movie).ToList();
     var changed=videoFiles.Where((_,i)=>i!=0&&i!=32&&i!=33).ToList();
     Check(changed[BrowseOrder.Locate(changed,null,videoFiles,32,true)]==videoFiles[34],"skip disappeared neighbours in filtered results");

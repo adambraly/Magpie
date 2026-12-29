@@ -2,6 +2,56 @@ using System.Windows.Threading;
 namespace Magpie;
 
 public partial class Shell {
+    // One in-session return point, shared by all shortcuts until a folder is opened.
+    sealed record FolderPlace(Search Filters,BrowseOrder Order,BrowsePosition Cursor,BrowsePosition Strip,
+        bool Gallery,bool Highlight,bool Selecting,bool WasGrid,string[] Checked,
+        int TileSize,double StripHeight,double TreeOffset,string[] Expanded,VideoPosition? Playback);
+    FolderPlace? folderPlace;
+    double treeOffset;
+
+    void RememberFolder(){
+        if(folderPlace!=null||!(scope=="all"||scope.StartsWith("dir:")))return;
+        int at=grid&&index/PageSize!=page?page*PageSize:index;
+        folderPlace=new(CurrentSearch(Heading.Text),browseOrder,BrowsePosition.At(view,at),BrowsePosition.At(view,stripStart),
+            grid,gridAnchor!=null,multi,wasGrid,selected.ToArray(),cfg.TileSize,cfg.StripHeight,
+            RecentMode.IsChecked==true?treeOffset:NavScroll.VerticalOffset,expanded.ToArray(),VideoHere());
+        browseOrder=new(); // Shuffling another view must not reshuffle this folder.
+    }
+    void ApplySearch(Search saved){
+        search.Stop();hold=true;
+        try{
+            scope=saved.Scope;RestoreTags(saved);
+            FindBox.Text=saved.Query;Sort.SelectedItem=saved.Order;Type.SelectedItem=saved.Kind;Deep.IsChecked=saved.Recursive;
+        }finally{hold=false;}
+    }
+    void ReturnToFolders(){
+        var place=folderPlace;
+        folderPlace=null;
+        FolderMode.IsChecked=true;
+        if(place==null||place.Filters.Scope.StartsWith("dir:")&&!dirs.Contains(place.Filters.Scope[4..],CI)){
+            Browse("all",true);return;
+        }
+        ApplySearch(place.Filters);
+        browseOrder=place.Order;
+        grid=place.Gallery;multi=place.Selecting;wasGrid=place.WasGrid;
+        selected.Clear();selected.UnionWith(place.Checked);
+        expanded.Clear();expanded.UnionWith(place.Expanded);
+        zoomIndex=-1;
+        cfg.StripHeight=place.StripHeight;
+        DrawNav();Filter(preserve:true,restore:place);
+        TileSize.Value=place.TileSize;
+        Heading.Text=place.Filters.Title;
+        NavScroll.ScrollToVerticalOffset(place.TreeOffset);
+        if(!grid&&view.Count!=0){
+            // The viewer's Loaded layout pass centers the strip. Restore its independent scroll afterwards.
+            var restored=view;
+            int at=index;
+            Dispatcher.InvokeAsync(()=>{
+                if(!closing&&!grid&&view==restored&&index==at)ScrollStrip(place.Strip.Resolve(view));
+            },DispatcherPriority.Loaded);
+        }
+    }
+
     string? gridAnchor;
     Dictionary<string,int> folderCounts=new(CI);
     ILookup<string?,string> folderChildren=Array.Empty<string>().ToLookup(p=>Path.GetDirectoryName(p),CI);
@@ -146,7 +196,6 @@ public partial class Shell {
         InitGallery();
         Wire(AddFolderButton,"\uE710","Add folder  ·  Ctrl+O",AddFolder);
         AddFolderButton.Content=Caption("\uE710","Add");
-        double treeOffset=0;
         void ChangeFolderList(object sender,RoutedEventArgs e){
             bool recent=RecentMode.IsChecked==true;
             if(recent)treeOffset=NavScroll.VerticalOffset;
@@ -154,6 +203,8 @@ public partial class Shell {
             NavScroll.ScrollToVerticalOffset(recent?0:treeOffset);
         }
         FolderMode.Checked+=ChangeFolderList;
+        // Only a click navigates. Drag hover can switch the sidebar tab too.
+        FolderMode.Click+=(_,_)=>{if(folderPlace!=null&&draggingMedia==null)ReturnToFolders();};
         RecentMode.Checked+=ChangeFolderList;
         Wire(PasteFolderButton,"\uE77F","Paste folder path",PastePath);
         RootPanel.SizeChanged+=(_,e)=>{if(e.WidthChanged)ApplySidebar();};

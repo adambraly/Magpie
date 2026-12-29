@@ -9,6 +9,8 @@ public partial class Shell {
         if(closing||Under(path,Home)||IsInternalFile(Path.GetFileName(path)))return;
         var change=removed?ChangeType.Removed:subtree?ChangeType.NewTree:ChangeType.Update;
         if(change==ChangeType.Update&&dirtyPaths.GetValueOrDefault(path)==ChangeType.NewTree)return;
+        // Dictionary assignment retains the old spelling on a case-only rename.
+        if(change!=ChangeType.Removed)dirtyPaths.Remove(path);
         dirtyPaths[path]=change;refresh.Stop();refresh.Start();
     }
     async Task StartLibrary(){
@@ -42,7 +44,7 @@ public partial class Shell {
         cacheSave.Cancel();
         if(needsCache&&offline.Count==0&&!fullReading)try{LocalIndex.Write(cfg.Roots.ToArray(),library,dirs,CancellationToken.None);}catch{}
     }
-    async Task FlushChanges(string? focus=null,bool redraw=false){
+    async Task FlushChanges(string? focus=null,bool redraw=false,VideoPosition? playback=null){
         if(closing)return;
         refresh.Stop();
         await updating.WaitAsync();
@@ -66,7 +68,7 @@ public partial class Shell {
                 }
                 if(redraw){
                     if(scope.StartsWith("dir:")&&!dirs.Contains(scope[4..],CI))scope="all";
-                    DrawNav();Filter(focus,true);
+                    DrawNav();Filter(focus,true,playback:playback);
                 }
             }catch(OperationCanceledException){
                 if(!closing)foreach(var pair in pending)dirtyPaths.TryAdd(pair.Key,pair.Value);

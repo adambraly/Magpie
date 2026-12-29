@@ -22,9 +22,9 @@ public partial class Shell {
         busy=true;scan.Cancel();scan=new();fullReading=false;refresh.Stop();sliding=false;
         if(stopPlayback){StopMedia();current=null;}
     }
-    async Task FinishChange(string? focus=null){
+    async Task FinishChange(string? focus=null,VideoPosition? playback=null){
         busy=false;selected.Clear();refresh.Stop();multi=false;
-        await FlushChanges(focus,true);UpdateQueueLabel();
+        await FlushChanges(focus,true,playback);UpdateQueueLabel();
     }
     async Task<OriginalBackup> SaveOriginal(Asset file,PendingReview? pair){
         if(LockedFile(file.FileName)||pair!=null&&LockedFile(pair.Copy.Path))throw new IOException("This file is in the encoding queue.");

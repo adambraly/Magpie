@@ -1,5 +1,20 @@
 namespace Magpie;
 
+// Keep paths, not the old results list. An index refresh can replace every Asset.
+internal readonly record struct BrowsePosition(int Index,string? Path,string? Next){
+    internal static BrowsePosition At(List<Asset> files,int index)=>
+        new(index,files.ElementAtOrDefault(index)?.FileName,files.ElementAtOrDefault(index+1)?.FileName);
+
+    internal int Resolve(List<Asset> files){
+        var (slot,path,next)=this;
+        if(files.Count==0||path==null)return 0;
+        if(slot>=0&&slot<files.Count&&CI.Equals(files[slot].FileName,path))return slot;
+        int found=files.FindIndex(a=>CI.Equals(a.FileName,path));
+        if(found<0&&next!=null)found=files.FindIndex(a=>CI.Equals(a.FileName,next));
+        return found>=0?found:Math.Clamp(slot,0,files.Count-1);
+    }
+}
+
 internal sealed class BrowseOrder {
     int shuffleSeed;
     internal List<Asset> Sort(IEnumerable<Asset> files,string? sort,bool preserve){

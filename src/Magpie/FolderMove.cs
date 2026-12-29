@@ -62,14 +62,36 @@ internal sealed class FolderMove {
 }
 
 internal static class FileTransfer {
+    internal static string RenameTarget(Asset file,string text){
+        string stem=text.Trim(),ext=Path.GetExtension(file.Name);
+        if(!CI.Equals(stem,Path.GetFileNameWithoutExtension(file.Name))&&stem.EndsWith(ext,StringComparison.OrdinalIgnoreCase))
+            stem=stem[..^ext.Length];
+        if(stem.Length==0||stem.EndsWith('.')||stem.IndexOfAny(Path.GetInvalidFileNameChars())>=0)
+            throw new ArgumentException("Enter a valid file name without a path or trailing period.");
+        string name=stem+ext;
+        if(name.Length>255)throw new ArgumentException("Choose a shorter file name.");
+        var device=stem.Split('.')[0].TrimEnd().ToUpperInvariant();
+        if(IsInternalFile(name)||device is "CON" or "AUX" or "PRN" or "NUL" or "CONIN$" or "CONOUT$"||
+            (device.Length==4&&(device.StartsWith("COM")||device.StartsWith("LPT"))&&"0123456789¹²³".Contains(device[3])))
+            throw new ArgumentException("That name is reserved. Choose another name.");
+        return Path.Combine(file.Dir,name);
+    }
+
     // Called on the transfer worker. Name checks and timestamps can both require network I/O.
-    internal static (string Path,long Stamp) Run(Asset file,string target,bool copy,bool undo,bool existingFolder){
+    internal static (string Path,long Stamp) Run(Asset file,string target,bool copy,bool undo,bool existingFolder,bool rename=false){
         var source=new FileInfo(file.FileName);
         if(source.Length!=file.Bytes||source.LastWriteTimeUtc.Ticks!=file.Stamp)
             throw new IOException("Source changed since scan.");
         string dir=Path.GetDirectoryName(target)!;
-        if(!existingFolder)Directory.CreateDirectory(dir);
-        if(!undo)target=Fresh(dir,Path.GetFileName(target));
+        if(rename){
+            if(!CI.Equals(dir,file.Dir)||!CI.Equals(Path.GetExtension(target),Path.GetExtension(file.Name)))
+                throw new IOException("Renaming must keep the same folder and extension.");
+            if(!CI.Equals(target,file.FileName)&&(File.Exists(target)||Directory.Exists(target)))
+                throw new IOException("That name is already in use. Choose another name.");
+        }else{
+            if(!existingFolder)Directory.CreateDirectory(dir);
+            if(!undo)target=Fresh(dir,Path.GetFileName(target));
+        }
         if(copy)File.Copy(file.FileName,target,false);
         else File.Move(file.FileName,target,false);
         return (target,copy||undo?0:File.GetLastWriteTimeUtc(target).Ticks);

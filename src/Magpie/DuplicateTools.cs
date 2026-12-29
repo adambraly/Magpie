@@ -163,6 +163,7 @@ public partial class Shell {
     internal void RevealDuplicate(Asset a)=>Explore(a.FileName);
     internal void PairPreview(Window owner,Asset first,Asset second)=>ComparePair(owner,first,second);
     internal void OpenDuplicateGrid(MatchSet match){
+        RememberFolder();
         duplicates=match.Members.Skip(match.ReferenceCount).Select(x=>x.FileName).ToHashSet(CI);
         hold=true;Sort.SelectedIndex=3;hold=false;grid=true;multi=false;gridAnchor=null;Browse("dupes",true);
     }
