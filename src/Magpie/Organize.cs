@@ -5,7 +5,8 @@ public partial class Shell {
         readonly Shell shell;
         public StackPanel Panel=new();
         StackPanel? section;
-        public StackPanel Foot=Row();
+        public StackPanel Foot=Row(),FootLeft=Row();
+        public ScrollViewer Scroll {get;}
         public Sheet(Shell owner,string title,int width=510,bool showHeading=true){
             shell=owner;Owner=owner;Title=title;WindowStartupLocation=WindowStartupLocation.CenterOwner;
             Width=width;SizeToContent=SizeToContent.Height;MaxHeight=Math.Min(SystemParameters.WorkArea.Height-45,840);
@@ -19,9 +20,12 @@ public partial class Shell {
             var header=Label(title,22,"Ink",true);header.Visibility=Vis(showHeading);header.Margin=new(2,0,0,14);header.ToolTip=title;
             DockPanel.SetDock(header,Dock.Top);dock.Children.Add(header);
             Foot.HorizontalAlignment=HorizontalAlignment.Right;
-            var footer=new Border{Child=Foot,BorderThickness=new(0,1,0,0),Margin=new(0,12,0,0),Padding=new(0,11,0,0)};
+            var buttons=new DockPanel();
+            buttons.Children.Add(FootLeft);buttons.Children.Add(Foot);
+            var footer=new Border{Child=buttons,BorderThickness=new(0,1,0,0),Margin=new(0,12,0,0),Padding=new(0,11,0,0)};
             footer.SetResourceReference(Border.BorderBrushProperty,"Edge");DockPanel.SetDock(footer,Dock.Bottom);dock.Children.Add(footer);
-            dock.Children.Add(new ScrollViewer{Content=Panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
+            Scroll=new ScrollViewer{Content=Panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
+            dock.Children.Add(Scroll);
             var close=owner.Btn("Close",Close);close.IsCancel=true;Foot.Children.Add(close);
         }
         public void OK(string title,Func<bool>? validate=null){

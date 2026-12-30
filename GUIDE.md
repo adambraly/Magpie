@@ -1,4 +1,4 @@
-# Magpie 1.9.6
+# Magpie 1.9.8
 
 Download the Windows x64 ZIP and extract the entire folder before opening **Magpie.exe**. Keep the **ffmpeg**, **libvlc** and **webp** folders alongside it. If an older version is open, let its encoding queue finish before closing it. Magpie reuses the existing catalog, tags, saved folders, recovery records and settings. A custom display name stays in place. To restore the default, clear **Settings → Appearance → App name** and save.
 
@@ -120,7 +120,7 @@ In Viewer, press **Delete** or click the trash icon. **Enter** confirms **Move t
 
 In Gallery, choose **Select**, check the thumbnails and choose **Delete**. The confirmation counts files on all pages, including any duplicates you have selected. Without a reference folder, selecting every match may include all copies of the same file.
 
-Magpie renames confirmed deletions to `.magpie-deleted-…bak` files in their existing folders. **Recently deleted** in the sidebar or **Library tools** lets you restore or permanently delete these files. They still use storage until permanently deleted. Recovery depends on the local catalog and access to the original folder. It does not depend on a network share supporting the Windows Recycle Bin.
+Magpie renames confirmed deletions to `.magpie-deleted-…bak` files in their existing folders. **Recently deleted** in the sidebar or **Library tools** lets you restore or permanently delete these files. They still use storage until permanently deleted. Use **Previous** and **Next** in the fixed footer to move between pages. Each page opens at the top. **Empty Recently deleted…** stays beside **Close** when there are multiple files and asks for confirmation before deleting files across all pages. Recovery depends on the local catalog and access to the original folder. It does not depend on a network share supporting the Windows Recycle Bin.
 
 ## Make a smaller copy
 

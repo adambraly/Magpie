@@ -124,6 +124,20 @@ public partial class Shell {
         var d=new Sheet(this,deleted?"Recently deleted":"Original backups",715){Owner=owner};
         var caption=d.Text("");
         var list=d.Add(new StackPanel());int part=0;
+        List<OriginalBackup> records=[];
+        const int pageSize=25;
+        var previous=new Button{Content="Previous"};
+        var next=new Button{Content="Next"};
+        var pageLabel=Label("",12,"Muted");pageLabel.Margin=new(8,0,8,0);
+        d.FootLeft.Children.Add(previous);d.FootLeft.Children.Add(pageLabel);d.FootLeft.Children.Add(next);
+        var empty=new Button{Content=deleted?"Empty Recently deleted…":"Delete all original backups…"};
+        d.Foot.Children.Insert(0,empty);
+        previous.Click+=(_,_)=>ChangePage(-1);
+        next.Click+=(_,_)=>ChangePage(1);
+        empty.Click+=(_,_)=>Act(records,true);
+        void ChangePage(int delta){
+            part+=delta;Render();d.Scroll.ScrollToTop();
+        }
         async void Act(List<OriginalBackup> records,bool purge){
             if(busy||records.Count==0)return;
             var summary=string.Join("\n",records.Take(4).Select(x=>x.Source.Path))+(records.Count>4?$"\n…and {records.Count-4:N0} more":"");
@@ -137,10 +151,15 @@ public partial class Shell {
         }
         d.Closing+=(_,e)=>{if(!d.IsEnabled)e.Cancel=true;};
         void Render(){
-            list.Children.Clear();var records=cfg.Originals.Where(r=>(r.Replacement==null)==deleted).Reverse().ToList();
+            list.Children.Clear();records=cfg.Originals.Where(r=>(r.Replacement==null)==deleted).Reverse().ToList();
             caption.Text=records.Count==0?"Nothing here.":$"{records.Count:N0} files    ·    {Util.Size(records.Sum(r=>r.Source.Bytes))} retained on disk";
-            part=Math.Clamp(part,0,Math.Max(0,(records.Count-1)/25));
-            foreach(var r in records.Skip(part*25).Take(25)){
+            int pages=Math.Max(1,(records.Count+pageSize-1)/pageSize);
+            part=Math.Clamp(part,0,pages-1);
+            d.FootLeft.Visibility=Vis(pages>1);
+            previous.IsEnabled=part>0;next.IsEnabled=part+1<pages;
+            pageLabel.Text=$"{part+1:N0} of {pages:N0}";
+            empty.Visibility=Vis(records.Count>1);
+            foreach(var r in records.Skip(part*pageSize).Take(pageSize)){
                 var line=new DockPanel{Margin=new(3,7,3,7)};var controls=Row();
                 controls.Children.Add(Btn("Restore",()=>Act([r],false)));
                 controls.Children.Add(Btn("Delete permanently…",()=>Act([r],true)));
@@ -151,10 +170,6 @@ public partial class Shell {
                 var p=Label(Path.GetDirectoryName(r.Source.Path)!,12,"Muted");p.TextWrapping=TextWrapping.Wrap;panel.Children.Add(p);
                 panel.ToolTip=r.Storage;line.Children.Add(panel);list.Children.Add(line);
             }
-            var actions=Row();list.Children.Add(actions);
-            if(part>0)actions.Children.Add(Btn("Previous",()=>{part--;Render();}));
-            if(records.Count>(part+1)*25)actions.Children.Add(Btn("Next",()=>{part++;Render();}));
-            if(records.Count>1)actions.Children.Add(Btn(deleted?"Empty Recently deleted…":"Delete all original backups…",()=>Act(records,true)));
         }
         Render();d.ShowDialog();
     }
